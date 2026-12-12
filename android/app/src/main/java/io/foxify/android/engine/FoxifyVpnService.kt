@@ -277,8 +277,9 @@ class FoxifyVpnService : VpnService() {
 
     /** Closes the core and its interface, leaving the service itself alone. */
     private fun tearDownCore() {
+        // CommandClient has no close(): disconnect() ends the session and Go's finalizer
+        // releases the bridge handle once the reference is dropped.
         runCatching { client?.disconnect() }
-        runCatching { client?.close() }
         client = null
         stats?.stop()
         stats = null
