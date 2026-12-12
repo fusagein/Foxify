@@ -69,7 +69,8 @@ sealed interface Route {
 @Composable
 fun Shell(
     modifier: Modifier = Modifier,
-    onCopyLogs: () -> Unit = {}
+    onCopyLogs: () -> Unit = {},
+    onClearCrash: () -> Unit = {}
 ) {
     val vm: FoxifyViewModel = viewModel()
     val state by vm.state.collectAsStateWithLifecycle()
@@ -180,7 +181,12 @@ fun Shell(
                         onToggle = vm::toggleBlockedApp,
                         onReload = vm::loadInstalledApps
                     )
-                    Route.Diagnostics -> DiagnosticsScreen(state = state, onRefresh = { vm.loadDirectory() })
+                    Route.Diagnostics -> DiagnosticsScreen(
+                        state = state,
+                        onRefresh = { vm.loadDirectory() },
+                        onCopyLogs = onCopyLogs,
+                        onClearCrash = onClearCrash
+                    )
                     Route.About -> AboutScreen(state = state, onCopyLogs = onCopyLogs)
                 }
             }

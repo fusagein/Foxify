@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.foxify.android.Crash
 import io.foxify.android.data.Format
 import io.foxify.android.engine.CoreController
 
@@ -32,7 +33,12 @@ import io.foxify.android.engine.CoreController
  * only and can be copied out; nothing is uploaded.
  */
 @Composable
-fun DiagnosticsScreen(state: UiState, onRefresh: () -> Unit) {
+fun DiagnosticsScreen(
+    state: UiState,
+    onRefresh: () -> Unit,
+    onCopyLogs: () -> Unit = {},
+    onClearCrash: () -> Unit = {}
+) {
     Column(
         Modifier
             .fillMaxSize()
@@ -64,6 +70,44 @@ fun DiagnosticsScreen(state: UiState, onRefresh: () -> Unit) {
                 StatRow("Server list", "${state.directoryCount} countries")
                 StatRow("Uplink total", Format.bytes(state.stats.uplinkTotal))
                 StatRow("Downlink total", Format.bytes(state.stats.downlinkTotal))
+            }
+        }
+
+        val crashReport = Crash.pending
+        if (!crashReport.isNullOrBlank()) {
+            Spacer(Modifier.height(12.dp))
+            Surface(
+                Modifier.fillMaxWidth(),
+                color = Fx.Surface,
+                radius = Fx.RMd,
+                border = Fx.Err.copy(alpha = 0.5f)
+            ) {
+                Column(Modifier.padding(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TablerIcon(Tabler.AlertTriangle, size = 14.dp, tint = Fx.Err)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Last crash", style = FxType.Caps.copy(color = Fx.Err))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(Fx.RSm))
+                            .background(Fx.Inset)
+                            .padding(10.dp)
+                    ) {
+                        Text(
+                            crashReport.take(2000),
+                            style = FxType.Mono.copy(fontSize = 9.5.sp, color = Fx.Text2)
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row {
+                        GhostButton("Copy crash", onCopyLogs)
+                        Spacer(Modifier.width(8.dp))
+                        GhostButton("Dismiss", onClearCrash, tone = Fx.Text2)
+                    }
+                }
             }
         }
 

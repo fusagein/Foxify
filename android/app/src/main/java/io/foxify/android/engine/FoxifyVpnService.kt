@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -70,6 +71,19 @@ class FoxifyVpnService : VpnService() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        try {
+            return handleStart(intent)
+        } catch (ex: Throwable) {
+            // A throw here is a process kill, so nothing is allowed past this point.
+            CoreController.onCoreFailed(
+                "The tunnel service failed to start: " + ex.javaClass.simpleName +
+                    (ex.message?.let { ": $it" } ?: "")
+            )
+            return START_NOT_STICKY
+        }
+    }
+
+    private fun handleStart(intent: Intent?): Int {
         when (intent?.action) {
             ACTION_STOP -> {
                 CoreController.stopTunnel()
@@ -111,10 +125,25 @@ class FoxifyVpnService : VpnService() {
         host.openTunCallback = {
             // Called by the core exactly once while it builds the TUN inbound. Until
             // this returns a valid descriptor the core has no interface at all.
-            establishInterface() ?: -1
+            // Nothing may propagate back into Go: it would abort the process.
+            try {
+                establishInterface() ?: -1
+            } catch (ex: Throwable) {
+                CoreController.onDebug("openTun failed: ${ex.javaClass.simpleName}: ${ex.message}")
+                -1
+            }
         }
 
-        startForeground(NOTIFICATION_SERVICE_ID, buildNotification(label, connecting = true))
+        try {
+            startInForeground(label, connecting = true)
+        } catch (ex: Throwable) {
+            // Android 12+ refuses a foreground service the user cannot see. Say so.
+            fail(
+                "Android would not let the tunnel run in the background " +
+                    "(${ex.javaClass.simpleName}). Keep Foxify open and try again."
+            )
+            return
+        }
 
         val handler = ServiceHandler(this)
 
@@ -128,12 +157,19 @@ class FoxifyVpnService : VpnService() {
             created.start()
             if (descriptor == null) error("The core started without opening the tunnel interface.")
             isRunning = true
-            attachCommandChannel()
+            runCatching { attachCommandChannel() }.onFailure {
+                CoreController.onDebug("status channel setup failed: ${it.message}")
+            }
             // Same notification, now reporting the tunnel instead of the attempt.
             notifyConnected(label)
             CoreController.onCoreStarted()
-        } catch (ex: Exception) {
-            fail(ex.message ?: "The tunnel core refused the configuration.")
+        } catch (ex: Throwable) {
+            // Anything the core throws — including a native LinkageError from the bridge —
+            // becomes a message on screen instead of a process death.
+            fail(
+                (ex.message ?: "The tunnel core refused the configuration.") +
+                    " [" + ex.javaClass.simpleName + "]"
+            )
         }
     }
 
@@ -152,24 +188,31 @@ class FoxifyVpnService : VpnService() {
         }.onFailure { CoreController.onCoreFailed("Reload failed: ${it.message}") }
     }
 
-    /** Builds the VpnService interface and remembers its descriptor. */
+    /**
+     * Builds the VpnService interface and remembers its descriptor.
+     *
+     * Every step that the platform can reject is written out separately, because a throw
+     * here happens on the core's thread and an uncaught one takes the whole app down —
+     * which is exactly the "it crashes on Connect" report.
+     */
     private fun establishInterface(): Int? {
         val existing = descriptor
         if (existing != null) return existing.fd
+
         val builder = Builder()
             .setSession("Foxify")
-            .setMtu(pendingMtu)
-            .addAddress("172.19.0.1", 30)
-            .addDnsServer("172.19.0.2")
-            .addRoute("0.0.0.0", 0)
+            .setMtu(pendingMtu.coerceIn(1280, 9000))
             .setBlocking(true)
 
-        // IPv6 is optional: if the user turned it off there is no v6 address, no v6 DNS
-        // and no ::/0 route, so v6 traffic leaves the device rather than hanging.
+        // Addresses. IPv6 is optional: when it is off there is no v6 address, no v6 DNS
+        // and no ::/0 route, so v6 traffic leaves the device instead of hanging.
+        safely("add v4 address") { builder.addAddress("172.19.0.1", 30) }
+        safely("add v4 dns") { builder.addDnsServer("172.19.0.2") }
+        safely("route v4") { builder.addRoute("0.0.0.0", 0) }
         if (pendingIpv6) {
-            builder.addAddress("fdfe:dcba:9876::1", 126)
-            builder.addDnsServer("fdfe:dcba:9876::2")
-            builder.addRoute("::", 0)
+            safely("add v6 address") { builder.addAddress("fdfe:dcba:9876::1", 126) }
+            safely("add v6 dns") { builder.addDnsServer("fdfe:dcba:9876::2") }
+            safely("route v6") { builder.addRoute("::", 0) }
         }
 
         // Keep local traffic local: the LAN must stay reachable while the tunnel is up.
@@ -178,21 +221,28 @@ class FoxifyVpnService : VpnService() {
                 .forEach { excludeLanRange(builder, it) }
         }
         if (pendingMetered && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            builder.setMetered(true)
+            safely("set metered") { builder.setMetered(true) }
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            // Per-app split tunnelling is offered in Settings; the controller passes the
-            // lists through, so the OS owns the rule rather than the core.
-            CoreController.packageRules?.let { rules ->
-                runCatching { rules.allowed.forEach { builder.addAllowedApplication(it) } }
-                runCatching { rules.disallowed.forEach { builder.addDisallowedApplication(it) } }
+
+        // Per-app split tunnelling. add{,Dis}allowedApplication throws for a package that
+        // has been uninstalled since it was chosen, and that throw used to kill the app.
+        CoreController.packageRules?.let { rules ->
+            rules.allowed.forEach { pkg ->
+                if (isInstalled(pkg)) safely("allow $pkg") { builder.addAllowedApplication(pkg) }
+            }
+            rules.disallowed.forEach { pkg ->
+                if (isInstalled(pkg)) safely("disallow $pkg") { builder.addDisallowedApplication(pkg) }
             }
         }
 
         val tun = try {
             builder.establish()
-        } catch (ex: Exception) {
-            CoreController.onDebug("establish failed: ${ex.message}")
+        } catch (ex: Throwable) {
+            // establish() is called from the core's Go thread: letting anything escape
+            // here aborts the process instead of failing the connection politely.
+            CoreController.onDebug(
+                "establish failed: ${ex.javaClass.simpleName}: ${ex.message}"
+            )
             return null
         }
         if (tun == null) {
@@ -246,6 +296,22 @@ class FoxifyVpnService : VpnService() {
             client = created
         }.onFailure { CoreController.onDebug("status channel unavailable: ${it.message}") }
     }
+
+    /** Runs a builder step, logging instead of throwing: a rejected rule is not fatal. */
+    private inline fun safely(step: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (ex: Exception) {
+            CoreController.onDebug("tunnel builder: $step failed (${ex.javaClass.simpleName}: ${ex.message})")
+        }
+    }
+
+    private fun isInstalled(packageName: String): Boolean =
+        runCatching {
+            @Suppress("DEPRECATION")
+            packageManager.getPackageInfo(packageName, 0)
+            true
+        }.getOrDefault(false)
 
     /** Adds a LAN range as a route that the tunnel does not claim. */
     private fun excludeLanRange(builder: Builder, cidr: String) {
@@ -331,9 +397,31 @@ class FoxifyVpnService : VpnService() {
             .build()
     }
 
+    /**
+     * Enters the foreground with the special-use type declared.
+     *
+     * Android 14 accepts the type from the manifest, but being explicit here keeps the
+     * call valid on 12–15 alike; an FGS started without a type that the platform expects
+     * is a {@link ForegroundServiceStartNotAllowedException}, which kills the process.
+     */
+    private fun startInForeground(label: String, connecting: Boolean) {
+        val notification = buildNotification(label, connecting)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(
+                NOTIFICATION_SERVICE_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            )
+        } else {
+            startForeground(NOTIFICATION_SERVICE_ID, notification)
+        }
+    }
+
     private fun notifyConnected(label: String) {
-        val manager = getSystemService(NotificationManager::class.java) ?: return
-        manager.notify(NOTIFICATION_SERVICE_ID, buildNotification(label, connecting = false))
+        runCatching {
+            val manager = getSystemService(NotificationManager::class.java) ?: return
+            manager.notify(NOTIFICATION_SERVICE_ID, buildNotification(label, connecting = false))
+        }
     }
 
     private fun createChannel() {

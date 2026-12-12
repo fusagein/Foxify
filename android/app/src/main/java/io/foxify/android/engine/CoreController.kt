@@ -173,7 +173,11 @@ object CoreController {
         try {
             context.startForegroundService(intent)
         } catch (ex: Exception) {
-            onCoreFailed("Android refused to start the tunnel service: ${ex.message}")
+            // ForegroundServiceStartNotAllowedException on 12+: the app is not visible,
+            // so the platform refuses. Better to say so than to leave a dead "Connecting".
+            onCoreFailed(
+                "Android refused to start the tunnel service: ${ex.javaClass.simpleName}: ${ex.message}"
+            )
         }
     }
 }

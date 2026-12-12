@@ -39,7 +39,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             Shell(
                 modifier = Modifier.fillMaxSize().background(Fx.Bg),
-                onCopyLogs = { copyToClipboard(EngineHost.logs()) }
+                onCopyLogs = { copyToClipboard(reportText()) },
+                onClearCrash = {
+                    io.foxify.android.Crash.clear()
+                    Toast.makeText(this, "Crash report dismissed", Toast.LENGTH_SHORT).show()
+                }
             )
         }
     }
@@ -49,6 +53,12 @@ class MainActivity : ComponentActivity() {
         val granted = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
         if (!granted) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    /** The crash report if there is one, otherwise the live log. */
+    private fun reportText(): String {
+        val crash = io.foxify.android.Crash.pending
+        return if (!crash.isNullOrBlank()) crash else EngineHost.logs()
     }
 
     private fun copyToClipboard(text: String) {

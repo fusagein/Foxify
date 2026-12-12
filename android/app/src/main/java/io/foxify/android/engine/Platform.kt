@@ -28,7 +28,15 @@ class Platform(
     override fun openTun(options: TunOptions): Int {
         // VpnService.establish() is the only legal source of this fd. It is owned by the
         // service, and the core closes it when the tunnel stops.
-        return openTunCallback?.invoke() ?: tunProvider()
+        //
+        // This runs on a Go thread: an exception crossing the bridge is an abort, so the
+        // failure is reported as -1 (which the core turns into a normal start error).
+        return try {
+            openTunCallback?.invoke() ?: tunProvider()
+        } catch (ex: Throwable) {
+            CoreController.onDebug("openTun threw: ${ex.javaClass.simpleName}: ${ex.message}")
+            -1
+        }
     }
 
     override fun autoDetectInterfaceControl(fd: Int) {
