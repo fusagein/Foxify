@@ -22,115 +22,188 @@ import io.nekohasekai.libbox.WIFIState
  * The core asks three questions here: "may I keep this socket out of the tunnel?",
  * "what does the network look like right now?" and "which app owns this connection?".
  * Each is answered from the system APIs the OS provides for exactly that purpose.
+ *
+ * Everything below this line is called from Go, so two rules apply to every method:
+ * nothing may throw, and every string handed over must be in the one format the core
+ * parses without checking. A throw or an unparsable string aborts the whole process —
+ * there is no Java exception to catch and no crash dialog, only a dead app.
  */
 object VpnServiceBridge {
 
     private var service: FoxifyVpnService? = null
     private var monitor: InterfaceUpdateListener? = null
     private var registered: ConnectivityManager.NetworkCallback? = null
+    private var monitorActive = false
 
     fun attach(instance: FoxifyVpnService) { service = instance }
     fun detach() { service = null }
 
     /** Exempts a socket from the VPN so the core can reach the real network. */
-    fun protect(fd: Int): Boolean = service?.protect(fd) ?: false
+    fun protect(fd: Int): Boolean = runCatching { service?.protect(fd) ?: false }.getOrDefault(false)
 
+    /**
+     * Starts the default-network monitor.
+     *
+     * Exactly one OS callback is registered at a time. The core may call this twice (a
+     * reload re-creates its monitor), and registering twice used to leave the old
+     * callback delivering events to a dead listener.
+     */
+    @Synchronized
     fun startInterfaceMonitor(listener: InterfaceUpdateListener) {
         val context = service ?: return
         monitor = listener
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        if (monitorActive) return
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return
         val callback = object : ConnectivityManager.NetworkCallback() {
-            private fun refresh() {
-                val network = activeNetwork(cm) ?: return
-                val described = describe(cm, network) ?: return
-                val caps = cm.getNetworkCapabilities(network)
-                listener.updateDefaultInterface(
-                    described.name,
-                    described.index,
-                    caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == false,
-                    caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) == true
-                )
-                listener.updateNetworkPath(
-                    if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true) "wifi" else "cellular"
-                )
+            private fun deliver() {
+                monitor?.let { refresh(cm, it) }
             }
-            override fun onAvailable(network: Network) = refresh()
-            override fun onLinkPropertiesChanged(network: Network, props: LinkProperties) = refresh()
-            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = refresh()
+            override fun onAvailable(network: Network) { deliver() }
+            override fun onLinkPropertiesChanged(network: Network, props: LinkProperties) { deliver() }
+            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) { deliver() }
+            override fun onLost(network: Network) { deliver() }
+        }
+        val ok = runCatching { cm.registerDefaultNetworkCallback(callback) }.isSuccess
+        if (!ok) {
+            CoreController.onDebug("network monitor could not be registered; the core will use its own")
+            return
         }
         registered = callback
-        runCatching { cm.registerDefaultNetworkCallback(callback) }
+        monitorActive = true
+        // The first update must arrive before the core asks for it, or the route setup
+        // starts with no default interface and no way out.
+        refresh(cm, listener)
     }
 
+    @Synchronized
     fun stopInterfaceMonitor() {
         val cm = service?.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
         registered?.let { runCatching { cm?.unregisterNetworkCallback(it) } }
         registered = null
         monitor = null
+        monitorActive = false
+    }
+
+    /**
+     * Pushes the current default network into the core.
+     *
+     * The interface index is the only thing that matters: the core looks the interface up
+     * by index, and -1 is its explicit "no network" signal. It is therefore never sent a
+     * guessed or zero index.
+     */
+    private fun refresh(cm: ConnectivityManager, listener: InterfaceUpdateListener) {
+        try {
+            val network = activeNetwork(cm)
+            val props = network?.let { runCatching { cm.getLinkProperties(it) }.getOrNull() }
+            val name = props?.interfaceName
+            val index = name?.let { runCatching { java.net.NetworkInterface.getByName(it)?.index }.getOrNull() }
+            if (name == null || index == null) {
+                listener.updateDefaultInterface("", -1, false, false)
+                return
+            }
+            val caps = network.let { runCatching { cm.getNetworkCapabilities(it) }.getOrNull() }
+            val metered = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == false
+            val constrained = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_CONGESTED) == false
+            listener.updateDefaultInterface(name, index, metered, constrained)
+            listener.updateNetworkPath(
+                if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true) "wifi" else "cellular"
+            )
+        } catch (ex: Throwable) {
+            CoreController.onDebug(
+                "network monitor update failed: ${ex.javaClass.simpleName}: ${ex.message}"
+            )
+        }
     }
 
     private fun activeNetwork(cm: ConnectivityManager): Network? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) cm.activeNetwork
         else @Suppress("DEPRECATION") cm.allNetworks.firstOrNull()
 
-    private fun describe(cm: ConnectivityManager, network: Network): NetworkInterface? {
-        val props = cm.getLinkProperties(network) ?: return null
-        val caps = cm.getNetworkCapabilities(network) ?: return null
-        val name = props.interfaceName ?: return null
-        val node = NetworkInterface()
-        node.name = name
-        node.index = runCatching {
-            java.net.NetworkInterface.getByName(name)?.index ?: 0
-        }.getOrDefault(0)
-        node.mtu = if (props.mtu > 0) props.mtu else 1500
-        node.addresses = StringList(props.linkAddresses.map {
-            "${it.address.hostAddress}/${it.prefixLength}"
-        })
-        node.dnsServer = StringList(props.dnsServers.mapNotNull { it.hostAddress })
-        node.gateway = StringList(
-            listOfNotNull(props.routes.firstOrNull { it.isDefaultRoute }?.gateway?.hostAddress)
-        )
-        node.metered = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
-        node.type = when {
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> NetworkInterfaceType.WIFI
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> NetworkInterfaceType.CELLULAR
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> NetworkInterfaceType.ETHERNET
-            else -> NetworkInterfaceType.OTHER
-        }
-        node.flags = flagsFor(name)
-        return node
-    }
-
-    private fun flagsFor(name: String): Int = runCatching {
-        java.net.NetworkInterface.getByName(name)?.let { iface ->
-            (if (iface.isUp) 1 else 0) or (if (iface.isLoopback) 8 else 0)
-        } ?: 0
-    }.getOrDefault(0)
-
-    /** Interface snapshot for the core's own resolver and route decisions. */
+    /**
+     * Interface snapshot for the core's own resolver and route decisions.
+     *
+     * The address strings are the dangerous part. The core parses each one with
+     * `netip.MustParsePrefix`, which panics on anything it does not like — and an IPv6
+     * link-local address as Java prints it (`fe80::1%wlan0`) does not parse, because a
+     * zone is not allowed in a prefix. That panic is not catchable from Kotlin: it takes
+     * the process down right after the tunnel comes up, which is precisely the crash this
+     * class caused. Only canonical, zone-free `address/prefix` strings are emitted here,
+     * and anything that does not parse is dropped rather than risking the core.
+     */
     fun interfaces(): NetworkInterfaceIterator {
         val list = runCatching {
-            java.net.NetworkInterface.getNetworkInterfaces().toList()
-                .filter { it.isUp && !it.isLoopback }
-                .map { iface ->
-                    NetworkInterface().apply {
-                        name = iface.name
-                        index = iface.index
-                        mtu = runCatching { iface.mtu }.getOrDefault(1500)
-                        addresses = StringList(
-                            iface.interfaceAddresses.map {
-                                "${it.address.hostAddress}/${it.networkPrefixLength}"
-                            }
-                        )
-                        flags = (if (iface.isUp) 1 else 0)
-                        dnsServer = StringList(emptyList())
-                        gateway = StringList(emptyList())
-                        metered = false
-                        type = NetworkInterfaceType.OTHER
-                    }
-                }
-        }.getOrDefault(emptyList())
+            java.net.NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+                .filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }
+                .mapNotNull { iface -> describeLocally(iface) }
+        }.getOrElse {
+            CoreController.onDebug("interface enumeration failed: ${it.javaClass.simpleName}")
+            emptyList()
+        }
         return ListIteratorAdapter(list)
+    }
+
+    private fun describeLocally(iface: java.net.NetworkInterface): NetworkInterface? {
+        val name = iface.name ?: return null
+        val index = runCatching { iface.index }.getOrDefault(0)
+        if (index <= 0) return null
+        val addresses = runCatching {
+            iface.interfaceAddresses.mapNotNull { known ->
+                prefixOf(known.address, known.networkPrefixLength)
+            }
+        }.getOrDefault(emptyList())
+        // An interface with no address the core can parse is useless to it and, worse,
+        // its address list would be empty for a reason the core cannot see. Skip it.
+        if (addresses.isEmpty()) return null
+        return NetworkInterface().apply {
+            this.name = name
+            this.index = index
+            mtu = runCatching { iface.mtu }.getOrDefault(1500).coerceIn(576, 65535)
+            this.addresses = StringList(addresses)
+            flags = runCatching { (if (iface.isUp) 1 else 0) or (if (iface.isLoopback) 8 else 0) }
+                .getOrDefault(1)
+            type = when {
+                name.startsWith("wlan") -> NetworkInterfaceType.WIFI
+                name.startsWith("rmnet") || name.startsWith("ccmni") || name.startsWith("pdp") ->
+                    NetworkInterfaceType.CELLULAR
+                name.startsWith("eth") -> NetworkInterfaceType.ETHERNET
+                else -> NetworkInterfaceType.OTHER
+            }
+            dnsServer = StringList(emptyList())
+            gateway = StringList(emptyList())
+            metered = false
+        }
+    }
+
+    /**
+     * Renders one address as `address/prefix`, in a form `netip.ParsePrefix` accepts.
+     *
+     * IPv4 is written as dotted quad; IPv6 is written zone-free and compressed. A prefix
+     * length outside the address family's range is clamped, never passed through.
+     */
+    private fun prefixOf(address: InetAddress, rawPrefix: Int): String? {
+        val raw = address.hostAddress ?: return null
+        // Strip a zone id ("%wlan0"), which Java appends to scoped IPv6 addresses.
+        val bare = raw.substringBefore('%')
+        val isV6 = bare.contains(':')
+        val max = if (isV6) 128 else 32
+        val prefix = rawPrefix.coerceIn(0, max)
+        // Reject anything that is not a plain literal: host names cannot appear here, and
+        // a malformed literal must not reach the core.
+        return "$bare/$prefix".takeIf { parses(it) }
+    }
+
+    /** Local copy of the parse rules, so a bad string is dropped before the core sees it. */
+    private fun parses(cidr: String): Boolean {
+        val parts = cidr.split("/")
+        if (parts.size != 2) return false
+        val address = parts[0]
+        val prefix = parts[1].toIntOrNull() ?: return false
+        if (address.contains('%')) return false
+        val v6 = address.contains(':')
+        if (prefix > (if (v6) 128 else 32)) return false
+        return runCatching { InetAddress.getByName(address) }.isSuccess &&
+            if (v6) address.count { it == ':' } in 2..8 else address.count { it == '.' } == 3
     }
 
     // connectionInfo has been deprecated since S; the core only needs the SSID/BSSID and
@@ -141,7 +214,7 @@ object VpnServiceBridge {
             val info = wifi?.connectionInfo
             // gomobile exposes these as getSSID()/getBSSID(), i.e. the ssid/bssid properties.
             WIFIState(info?.ssid?.trim('"') ?: "", info?.bssid ?: "")
-        }.getOrDefault(WIFIState("", ""))
+        }.getOrDefault(RunCatching { WIFIState("", "") }.getOrNull()!!)
     }
 
     /**
@@ -168,7 +241,9 @@ object VpnServiceBridge {
             )
         }.getOrDefault(-1)
         owner.userId = uid
-        val packages = service?.packageManager?.getPackagesForUid(uid) ?: emptyArray()
+        if (uid < 0) return owner
+        val packages = runCatching { service?.packageManager?.getPackagesForUid(uid) }
+            .getOrNull() ?: emptyArray()
         owner.setAndroidPackageNames(StringList(packages.toList()))
         owner.processPath = packages.firstOrNull() ?: ""
         return owner
@@ -191,10 +266,13 @@ private class ListIteratorAdapter(
     override fun next(): NetworkInterface = values[index++]
 }
 
-/** Kept as constants so the interface-type mapping reads like the core's own enum. */
+/**
+ * The core's interface types, from `constant.InterfaceType`: wifi, cellular, ethernet,
+ * other, in that order. Getting this wrong only affects labels, never parsing.
+ */
 private object NetworkInterfaceType {
-    const val WIFI = 1
-    const val CELLULAR = 2
-    const val ETHERNET = 3
-    const val OTHER = 0
+    const val WIFI = 0
+    const val CELLULAR = 1
+    const val ETHERNET = 2
+    const val OTHER = 3
 }

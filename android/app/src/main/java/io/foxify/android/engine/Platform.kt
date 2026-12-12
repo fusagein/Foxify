@@ -16,6 +16,10 @@ import io.nekohasekai.libbox.WIFIState
  * device, a way to protect its own sockets from being routed back into that TUN, the
  * current interface state, and a shell/notification channel it does not need. Every
  * answer here is a real answer — none of these methods is a stub that pretends success.
+ *
+ * Every one of them is entered from Go, so an exception would not be reported: it would
+ * abort the process. Each body is therefore total — it either returns a value or returns
+ * the documented "unavailable" value, and it logs what it did.
  */
 class Platform(
     private val context: Context,
@@ -32,7 +36,9 @@ class Platform(
         // This runs on a Go thread: an exception crossing the bridge is an abort, so the
         // failure is reported as -1 (which the core turns into a normal start error).
         return try {
-            openTunCallback?.invoke() ?: tunProvider()
+            val fd = openTunCallback?.invoke() ?: tunProvider()
+            CoreController.onDebug("core opened the tunnel interface (fd $fd)")
+            fd
         } catch (ex: Throwable) {
             CoreController.onDebug("openTun threw: ${ex.javaClass.simpleName}: ${ex.message}")
             -1
@@ -42,7 +48,9 @@ class Platform(
     override fun autoDetectInterfaceControl(fd: Int) {
         // Keep the core's own sockets on the physical network; without this the tunnel
         // would try to route its own outbound connection through itself.
-        VpnServiceBridge.protect(fd)
+        if (!VpnServiceBridge.protect(fd)) {
+            CoreController.onDebug("could not protect socket $fd; it stays inside the tunnel route")
+        }
     }
 
     override fun useProcFS(): Boolean = false
@@ -83,11 +91,8 @@ class Platform(
     override fun localDNSTransport(): LocalDNSTransport? = null
 
     override fun lookupSFTPServer(): String = ""
-
     override fun readSystemSSHHostKey(): String = ""
-
     override fun tailscaleHostname(): String = ""
-
     override fun checkPlatformShell() = Unit
 
     override fun openShellSession(

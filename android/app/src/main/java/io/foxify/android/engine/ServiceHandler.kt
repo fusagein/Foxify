@@ -6,22 +6,30 @@ import io.nekohasekai.libbox.SystemProxyStatus
 /**
  * The core's callbacks into the app.
  *
- * Three of these do real work: stop, reload and debug messages. The others exist because
- * the interface has them; each one answers honestly rather than pretending to succeed —
- * notably the system proxy, which a phone does not have, and the SSH agent, which is
- * reported as unavailable instead of as descriptor zero.
+ * Every one of these is entered from Go, so an exception is not a failed call: it is a
+ * dead process with no trace. Each body therefore does its work inside a guard and
+ * reports what it did — a callback that cannot do its job says so instead of throwing.
+ *
+ * Three do real work: stop, reload and debug messages. The system proxy does not exist on
+ * a phone and the SSH agent is not something Foxify offers, and both say so rather than
+ * pretending to succeed.
  */
 class ServiceHandler(private val service: FoxifyVpnService) : CommandServerHandler {
 
     override fun serviceStop() {
-        CoreController.stopTunnel()
+        runCatching { CoreController.stopTunnel() }
+            .onFailure { CoreController.onDebug("stop callback failed: ${it.message}") }
     }
 
     override fun serviceReload() {
-        service.reloadTunnel()
+        runCatching { service.reloadTunnel() }
+            .onFailure { CoreController.onDebug("reload callback failed: ${it.message}") }
     }
 
-    override fun setSystemProxyEnabled(enabled: Boolean) = Unit
+    override fun setSystemProxyEnabled(enabled: Boolean) {
+        // Android has no system-wide proxy for an app to switch on; a VPN owns routes.
+        CoreController.onDebug("core asked for the system proxy; Android has none, ignoring")
+    }
 
     override fun getSystemProxyStatus(): SystemProxyStatus = SystemProxyStatus().apply {
         // gomobile generates `getEnabled`/`setEnabled`, so the Kotlin property is `enabled`.
@@ -29,11 +37,16 @@ class ServiceHandler(private val service: FoxifyVpnService) : CommandServerHandl
         enabled = false
     }
 
-    override fun connectSSHAgent(): Int = -1
-
-    override fun writeDebugMessage(message: String) {
-        CoreController.onDebug(message)
+    override fun connectSSHAgent(): Int {
+        // -1 is the interface's "no agent" answer, not descriptor zero.
+        return -1
     }
 
-    override fun triggerNativeCrash() = Unit
+    override fun writeDebugMessage(message: String) {
+        runCatching { CoreController.onDebug(message) }
+    }
+
+    override fun triggerNativeCrash() {
+        // The core's crash-reporting self test. Foxify never asks for one.
+    }
 }

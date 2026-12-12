@@ -147,6 +147,10 @@ class FoxifyVpnService : VpnService() {
 
         val handler = ServiceHandler(this)
 
+        // Written before the core is touched: if it aborts, nothing else survives to
+        // report it, so the record has to exist first.
+        StartWatchdog.arm(this, label)
+
         try {
             SingBox.setup(applicationContext)
             SingBox.check(configJson)
@@ -160,6 +164,8 @@ class FoxifyVpnService : VpnService() {
             runCatching { attachCommandChannel() }.onFailure {
                 CoreController.onDebug("status channel setup failed: ${it.message}")
             }
+            // The core is up and the interface exists: this start was not fatal.
+            StartWatchdog.disarm(this)
             // Same notification, now reporting the tunnel instead of the attempt.
             notifyConnected(label)
             CoreController.onCoreStarted()
@@ -273,7 +279,17 @@ class FoxifyVpnService : VpnService() {
             override fun updateClashMode(mode: String) = Unit
             override fun writeGroups(groups: OutboundGroupIterator) = Unit
             override fun writeOutbounds(items: OutboundGroupItemIterator) = Unit
-            override fun writeLogs(logs: LogIterator) = Unit
+            override fun writeLogs(logs: LogIterator) {
+                // The core's own log is the only account of what its internals are doing;
+                // dropping it is what made every earlier failure invisible.
+                runCatching {
+                    while (logs.hasNext()) {
+                        val entry = logs.next() ?: break
+                        val message = entry.message ?: continue
+                        CoreController.onCoreLog(levelName(entry.level), message)
+                    }
+                }
+            }
             override fun writeConnectionEvents(events: ConnectionEvents) = Unit
 
             override fun writeStatus(status: StatusMessage) {
@@ -295,6 +311,17 @@ class FoxifyVpnService : VpnService() {
             created.connect()
             client = created
         }.onFailure { CoreController.onDebug("status channel unavailable: ${it.message}") }
+    }
+
+    /** sing-box log levels, as the core numbers them. */
+    private fun levelName(level: Int): String = when (level) {
+        0 -> "TRACE"
+        1 -> "DEBUG"
+        2 -> "INFO"
+        3 -> "WARN"
+        4 -> "ERROR"
+        5 -> "FATAL"
+        else -> "LOG"
     }
 
     /** Runs a builder step, logging instead of throwing: a rejected rule is not fatal. */

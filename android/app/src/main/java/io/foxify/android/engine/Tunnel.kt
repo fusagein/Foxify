@@ -63,7 +63,10 @@ class Tunnel(
      */
     suspend fun configFor(target: Target): String {
         val pass = guardian.fetchPass().token
-        return CoreConfig.build(store.settings, target.edge, pass)
+        val settings = store.settings
+        // The interface MTU and the MTU the core is told must be the same number: the
+        // service builds the TUN with one and the document describes the other.
+        return CoreConfig.build(settings, target.edge, pass, settings.mtu)
     }
 
     private fun label(edge: ServerRef): String {

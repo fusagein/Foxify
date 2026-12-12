@@ -85,6 +85,19 @@ object CoreController {
         _logs.value = (_logs.value + message).takeLast(300)
     }
 
+    /**
+     * A line from the core's own logger.
+     *
+     * Kept in the same list as our own messages, in order, because the useful question
+     * after a failure is "what did the core say just before it stopped" — not "what did
+     * the app say".
+     */
+    fun onCoreLog(level: String, message: String) {
+        // A status message arrives once a second; it would push the interesting lines out.
+        if (message.startsWith("status:") || message.startsWith("uplink")) return
+        _logs.value = (_logs.value + "$level $message").takeLast(300)
+    }
+
     fun updateStats(stats: Stats) {
         _stats.value = stats
     }

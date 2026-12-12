@@ -33,6 +33,9 @@ object SingBox {
      */
     const val COMMAND_PORT = 47101
 
+    /** Fixed name of the core's stderr file, in filesDir (see [io.foxify.android.Crash]). */
+    const val CRASH_LOG_SOURCE = "android"
+
     /** Shared secret for the local command channel; it never leaves the process. */
     private const val COMMAND_SECRET = "foxify-local-command"
 
@@ -59,6 +62,10 @@ object SingBox {
             logMaxLines = 300
             // Crash reports stay local; nothing is uploaded.
             debug = false
+            // The file name the core uses for its own stderr. A Go panic writes its
+            // trace here, and this is the only record of an abort that Kotlin cannot
+            // catch — so the name is fixed and read back on the next launch.
+            crashReportSource = CRASH_LOG_SOURCE
             appVersion = BuildVersion.full(context)
         }
         try {
