@@ -57,6 +57,18 @@
     <ProjectReference Include="..\Foxify.Engine\Foxify.Engine.csproj" />
   </ItemGroup>
 
+  <!-- Skia/HarfBuzz ship symbols next to their native libraries; the distribution
+       must stay a single file, so debug symbols are stripped from publish output. -->
+  <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+  </PropertyGroup>
+  <Target Name="StripSymbolsFromSingleFilePublish" AfterTargets="ComputeFilesToPublish"
+          Condition="'$(PublishSingleFile)' == 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
+
   <Target Name="RequireBundledCore" BeforeTargets="PrepareForBuild"
           Condition="'$(RuntimeIdentifier)' == 'win-x64' and '$(PublishSingleFile)' == 'true'">
     <Error Condition="'$(IncludeNativeLibrariesForSelfExtract)' != 'true'" Text="Single-file Foxify must include native libraries for self extraction." />
