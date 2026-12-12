@@ -49,7 +49,7 @@ class FoxifyApp : Application() {
                     tail.forEach { appendLine(it) }
                 }
             }
-            Crash.save(this, report)
+            Crash.save(report)
             // Let Android keep its own crash dialog and process death path.
             defaultHandler?.uncaughtException(thread, error) ?: exitProcess(1)
         }
