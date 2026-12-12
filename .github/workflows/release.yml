@@ -54,5 +54,8 @@ jobs:
             Single-file Windows x64 build of Foxify.
 
             - Download `Foxify.exe`, verify the SHA-256 in `Foxify.exe.sha256`, then run it.
-            - Requires Windows 10/11 and the Microsoft Edge WebView2 runtime (preinstalled on current Windows).
+            - Requires Windows 10/11 x64 only: the interface is native Avalonia, so there is no WebView2,
+              no browser engine, no installer and no .NET runtime to install.
+            - The kill switch uses Windows Firewall and needs Foxify started as administrator; a
+              non-elevated run says so in Settings instead of pretending it is armed.
             - Available locations appear after signing in with a Firefox Account that owns a VPN subscription.

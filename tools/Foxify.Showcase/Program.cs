@@ -97,7 +97,11 @@ internal static class Program
 
         using var bitmap = new RenderTargetBitmap(new PixelSize(Width, Height), new Vector(96, 96));
         bitmap.Render(window);
-        bitmap.Save(Path.Combine(output, name + ".png"));
+        using (var file = File.Create(Path.Combine(output, name + ".png")))
+        {
+            // PngEncoderOptions is the non-obsolete overload in Avalonia 12.
+            bitmap.Save(file, new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+        }
         window.Close();
 
         try { Directory.Delete(dataDir, true); } catch { }

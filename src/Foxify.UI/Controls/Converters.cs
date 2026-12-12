@@ -65,7 +65,7 @@ public sealed class LogLevelBrushConverter : IValueConverter
 {
     public static readonly LogLevelBrushConverter Instance = new();
 
-    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value as string switch
+    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => (value as string) switch
     {
         "error" => new SolidColorBrush(Color.Parse("#F87171")),
         "warn" => new SolidColorBrush(Color.Parse("#EAB308")),
