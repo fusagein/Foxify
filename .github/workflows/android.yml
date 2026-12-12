@@ -69,18 +69,27 @@ jobs:
         run: |
           gradle --no-daemon :app:assembleRelease --stacktrace
 
-      - name: Rename APKs by ABI
+      - name: Rename APKs by ABI and verify their contents
         working-directory: android
         run: |
           set -euo pipefail
           mkdir -p dist
+          shopt -s nullglob
           for apk in app/build/outputs/apk/release/*.apk; do
-            [ -e "$apk" ] || continue
             base=$(basename "$apk" .apk)
-            abi=$(echo "$base" | sed -E 's/.*-(arm64-v8a|armeabi-v7a|x86_64)$/\1/')
-            if [ "$abi" = "$base" ]; then abi="universal"; fi
+            abi=""
+            for candidate in arm64-v8a armeabi-v7a x86_64; do
+              case "$base" in *"$candidate"*) abi="$candidate" ;; esac
+            done
+            [ -n "$abi" ] || { echo "::error::cannot tell the ABI of $base"; exit 1; }
+            # The APK must actually contain the native core for its own ABI.
+            unzip -l "$apk" | grep -q "lib/$abi/libbox.so" \
+              || { echo "::error::$base is missing lib/$abi/libbox.so"; exit 1; }
             cp "$apk" "dist/Foxify-4.1.0-$abi.apk"
           done
+          count=$(ls -1 dist/*.apk | wc -l)
+          echo "built $count APKs"
+          [ "$count" -eq 3 ] || { echo "::error::expected 3 ABI splits, got $count"; exit 1; }
           ls -lh dist
 
       - name: Upload build artifacts
