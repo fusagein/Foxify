@@ -75,7 +75,7 @@ fun HomeScreen(
                 icon = Tabler.AlertTriangle,
                 text = state.error,
                 tone = Fx.Err,
-                title = "Not connected"
+                title = "Could not connect"
             )
         }
 
@@ -89,8 +89,11 @@ fun HomeScreen(
 
         Spacer(Modifier.height(14.dp))
         Text(
-            "Traffic is tunnelled through Mozilla's edge in ${state.selectedLabel.ifEmpty { "the chosen location" }}. " +
-                "Local network traffic never leaves your device.",
+            if (state.signedIn)
+                "Traffic is tunnelled through Mozilla's edge in ${state.selectedLabel.ifEmpty { "the chosen location" }}. " +
+                    "Local network traffic never leaves your device."
+            else
+                "Connect is available after you sign in with the Firefox Account that holds your VPN plan.",
             style = FxType.Dim.copy(lineHeight = 17.sp)
         )
     }
@@ -107,8 +110,8 @@ private fun SignInPrompt(onSignIn: () -> Unit) {
             .padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        TablerIcon(Tabler.Lock, size = 26.dp, tint = Fx.AccentSoft)
-        Spacer(Modifier.height(10.dp))
+        IconTile(Tabler.Lock, Fx.AccentSoft, Fx.AccentTint, size = 38.dp)
+        Spacer(Modifier.height(12.dp))
         Text("Connect your Firefox Account", style = FxType.H2, fontSize = 17.sp)
         Spacer(Modifier.height(6.dp))
         Text(

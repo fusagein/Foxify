@@ -130,7 +130,9 @@ fun Shell(
             },
             state = state,
             onBack = if (route == Route.Main) null else ({ route = Route.Main }),
-            onAccount = { route = if (state.signedIn) Route.Main else Route.SignIn }
+            // The account button only belongs on the tab screens; on the sign-in,
+            // split-tunnel and diagnostics pages it would duplicate the page itself.
+            onAccount = if (route == Route.Main && state.signedIn) ({ route = Route.Main }) else null
         )
 
         Box(Modifier.weight(1f)) {
@@ -200,7 +202,7 @@ private fun TopBar(
     title: String,
     state: UiState,
     onBack: (() -> Unit)?,
-    onAccount: () -> Unit
+    onAccount: (() -> Unit)?
 ) {
     Row(
         Modifier
@@ -222,7 +224,8 @@ private fun TopBar(
         }
         Text(title, style = FxType.Title.copy(fontSize = if (onBack != null) 22.sp else 26.sp))
         Spacer(Modifier.weight(1f))
-        if (state.signedIn) {
+        // Nothing on the right when there is no account: the title keeps the full width.
+        if (onAccount != null) {
             Box(
                 Modifier
                     .clip(RoundedCornerShape(Fx.RSm))
@@ -239,17 +242,6 @@ private fun TopBar(
                         style = FxType.Dim.copy(color = Fx.Text2)
                     )
                 }
-            }
-        } else {
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(Fx.RSm))
-                    .background(Fx.AccentTint)
-                    .border(1.dp, Fx.AccentDeep.copy(alpha = 0.55f), RoundedCornerShape(Fx.RSm))
-                    .clickable(onClick = onAccount)
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
-            ) {
-                Text("Sign in", style = FxType.Dim.copy(color = Fx.AccentSoft))
             }
         }
     }

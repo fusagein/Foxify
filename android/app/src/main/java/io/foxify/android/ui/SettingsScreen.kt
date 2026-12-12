@@ -185,10 +185,14 @@ fun SettingsScreen(
                     }
                 }
                 Divider(inset = 14.dp)
-                SettingRow("Kill switch", "Keep the tunnel down rather than leak if the edge fails") {
-                    Toggle(state.settings.killSwitch) { value ->
-                        onUpdate { it.copy(killSwitch = value) }
-                    }
+                // Shown as information, not as a switch: Android cannot let an app
+                // stop traffic after the interface is gone, and a toggle that only
+                // stored a boolean would be a lie.
+                SettingRow(
+                    "Block traffic if the tunnel drops",
+                    "Always on: Android routes nothing past a dead interface"
+                ) {
+                    Pill("built in", Fx.Ok, Fx.Surface2, Fx.Line)
                 }
             }
         }

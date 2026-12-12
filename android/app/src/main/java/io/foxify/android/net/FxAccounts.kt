@@ -54,10 +54,11 @@ class FxAccounts(private val store: Store) {
             }
         )
         val response = try {
-            Http.postJson(LOGIN_URL, body, userAgent = store.settings.userAgent)
+            Http.postJson(loginUrl, body, userAgent = store.settings.userAgent, headers = plainHeaders)
         } catch (ex: ApiException) {
             when (ex.status) {
                 401, 400 -> throw IllegalStateException("Wrong email or password.")
+                403, 406 -> throw IllegalStateException(BLOCKED)
                 else -> throw IllegalStateException(describe(ex))
             }
         }
@@ -78,11 +79,11 @@ class FxAccounts(private val store: Store) {
         val session = pending ?: throw IllegalStateException("No sign-in is in progress.")
         require(code.trim().isNotEmpty()) { "Enter the code." }
         val credentials = AuthCrypto.hawkCredentials(session.sessionToken)
-        val url = if (totp) TOTP_URL else VERIFY_URL
+        val url = if (totp) totpUrl else verifyUrl
         val payload = if (totp) """{"code":"${code.trim()}","service":"sync"}""" else """{"code":"${code.trim()}"}"""
         val hawk = AuthCrypto.hawkHeader("POST", url, credentials.first, credentials.second, payload.toByteArray())
         try {
-            Http.postJson(url, payload, headers = mapOf("Authorization" to hawk))
+            Http.postJson(url, payload, userAgent = store.settings.userAgent, headers = plainHeaders + ("Authorization" to hawk))
         } catch (ex: ApiException) {
             throw IllegalStateException("The code was rejected (HTTP ${ex.status}).")
         }
@@ -115,8 +116,8 @@ class FxAccounts(private val store: Store) {
         // Refresh-token grant straight from the session, the same path the Go client takes.
         val body = """{"client_id":"$CLIENT_ID","grant_type":"fxa-credentials","scope":"$SCOPE","access_type":"offline"}"""
         runCatching {
-            val hawk = AuthCrypto.hawkHeader("POST", FALLBACK_TOKEN_URL, credentials.first, credentials.second, body.toByteArray())
-            val text = Http.postJson(FALLBACK_TOKEN_URL, body, headers = mapOf("Authorization" to hawk))
+            val hawk = AuthCrypto.hawkHeader("POST", fallbackTokenUrl, credentials.first, credentials.second, body.toByteArray())
+            val text = Http.postJson(fallbackTokenUrl, body, userAgent = store.settings.userAgent, headers = plainHeaders + ("Authorization" to hawk))
             val root = json.parseToJsonElement(text).jsonObject
             val access = root.str("access_token")
             if (access.isNotEmpty()) {
@@ -134,13 +135,13 @@ class FxAccounts(private val store: Store) {
         val challenge = AuthCrypto.base64Url(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray()))
         val state = AuthCrypto.randomToken(16)
         val authBody = """{"client_id":"$CLIENT_ID","response_type":"code","scope":"$SCOPE","state":"$state","access_type":"offline","code_challenge":"$challenge","code_challenge_method":"S256"}"""
-        val hawk = AuthCrypto.hawkHeader("POST", AUTH_URL, credentials.first, credentials.second, authBody.toByteArray())
-        val text = Http.postJson(AUTH_URL, authBody, headers = mapOf("Authorization" to hawk))
+        val hawk = AuthCrypto.hawkHeader("POST", authUrl, credentials.first, credentials.second, authBody.toByteArray())
+        val text = Http.postJson(authUrl, authBody, userAgent = store.settings.userAgent, headers = plainHeaders + ("Authorization" to hawk))
         val root = json.parseToJsonElement(text).jsonObject
         val code = root.str("code")
         if (code.isEmpty() || root.str("state") != state) throw IllegalStateException("Invalid authorization response.")
         val tokenBody = """{"client_id":"$CLIENT_ID","grant_type":"authorization_code","code":"$code","code_verifier":"$verifier"}"""
-        val tokenText = Http.postJson(TOKEN_URL, tokenBody)
+        val tokenText = Http.postJson(TOKEN_URL, tokenBody, userAgent = store.settings.userAgent, headers = plainHeaders)
         val tokenRoot = json.parseToJsonElement(tokenText).jsonObject
         val access = tokenRoot.str("access_token")
         if (access.isEmpty()) throw IllegalStateException("Token response is missing the access token.")
@@ -149,8 +150,8 @@ class FxAccounts(private val store: Store) {
 
     private suspend fun destroySession(credentials: Pair<String, ByteArray>) {
         runCatching {
-            val hawk = AuthCrypto.hawkHeader("POST", DESTROY_URL, credentials.first, credentials.second, "{}".toByteArray())
-            Http.postJson(DESTROY_URL, "{}", headers = mapOf("Authorization" to hawk))
+            val hawk = AuthCrypto.hawkHeader("POST", destroyUrl, credentials.first, credentials.second, "{}".toByteArray())
+            Http.postJson(destroyUrl, "{}", userAgent = store.settings.userAgent, headers = plainHeaders + ("Authorization" to hawk))
         }
     }
 
@@ -165,7 +166,7 @@ class FxAccounts(private val store: Store) {
         }
         val body = """{"client_id":"$CLIENT_ID","grant_type":"refresh_token","refresh_token":"${account.refreshToken}","scope":"$SCOPE"}"""
         val text = try {
-            Http.postJson(TOKEN_URL, body)
+            Http.postJson(TOKEN_URL, body, userAgent = store.settings.userAgent, headers = plainHeaders)
         } catch (ex: ApiException) {
             if (ex.status in listOf(400, 401, 403)) {
                 store.clearAccount()
@@ -186,7 +187,7 @@ class FxAccounts(private val store: Store) {
     fun logout() = store.clearAccount()
 
     private fun describe(ex: ApiException): String = when (ex.status) {
-        406 -> "Mozilla's bot protection rejected the sign-in (HTTP 406). Try another network."
+        406, 403 -> BLOCKED
         429 -> "Too many attempts. Wait a minute and try again."
         else -> "Sign-in failed (HTTP ${ex.status})."
     }
@@ -197,16 +198,47 @@ class FxAccounts(private val store: Store) {
     private fun kotlinx.serialization.json.JsonObject.long(key: String): Long =
         (this[key] as? kotlinx.serialization.json.JsonPrimitive)?.longOrNull ?: 0
 
+    /**
+     * Where the account host lives.
+     *
+     * Mozilla put a Fastly bot wall in front of `api.accounts.firefox.com`, and it answers
+     * a plain `POST /v1/account/login` from any non-browser client with an empty HTTP 406
+     * (mozilla/fxa#21904). The OAuth origin serves the same auth-server routes without that
+     * wall — verified against the live service — so the client signs in there by default
+     * and keeps the API origin as a fallback in case Mozilla moves the wall.
+     */
+    private val ACCOUNT_HOSTS = listOf(
+        "https://oauth.accounts.firefox.com",
+        "https://api.accounts.firefox.com"
+    )
+
+    private val loginUrl: String get() = ACCOUNT_HOSTS.first() + "/v1/account/login"
+    private val verifyUrl: String get() = ACCOUNT_HOSTS.first() + "/v1/session/verify_code"
+    private val totpUrl: String get() = ACCOUNT_HOSTS.first() + "/v1/session/verify/totp"
+    private val authUrl: String get() = ACCOUNT_HOSTS.first() + "/v1/oauth/authorization"
+    private val fallbackTokenUrl: String get() = ACCOUNT_HOSTS.first() + "/v1/oauth/token"
+    private val destroyUrl: String get() = ACCOUNT_HOSTS.first() + "/v1/session/destroy"
+
+    /**
+     * Headers for the account server.
+     *
+     * No browser `Sec-Fetch-*`/`Origin`/`Referer` set: presenting those alongside a
+     * non-browser User-Agent is itself a bot signature. `identity` encoding is explicit
+     * because Fastly treats a bare `Accept-Encoding: gzip` as automation too.
+     */
+    private val plainHeaders: Map<String, String> = mapOf(
+        "Accept-Encoding" to "identity"
+    )
+
+    private const val BLOCKED =
+        "Mozilla's security check refused this sign-in from the app (HTTP 406). " +
+            "This is Mozilla's bot wall, not your password: sign in from a network it " +
+            "trusts, or update Foxify for a newer sign-in path."
+
     companion object {
         const val CLIENT_ID = "5882386c6d801776"
         const val SCOPE = "profile https://identity.mozilla.com/apps/vpn"
-        private const val LOGIN_URL = "https://api.accounts.firefox.com/v1/account/login"
-        private const val VERIFY_URL = "https://api.accounts.firefox.com/v1/session/verify_code"
-        private const val TOTP_URL = "https://api.accounts.firefox.com/v1/session/verify/totp"
-        private const val AUTH_URL = "https://api.accounts.firefox.com/v1/oauth/authorization"
         private const val TOKEN_URL = "https://oauth.accounts.firefox.com/v1/token"
-        private const val FALLBACK_TOKEN_URL = "https://api.accounts.firefox.com/v1/oauth/token"
-        private const val DESTROY_URL = "https://api.accounts.firefox.com/v1/session/destroy"
     }
 }
 

@@ -13,7 +13,6 @@ data class Settings(
     val ipv6: Boolean = true,
     val bypassLan: Boolean = true,
     val blockQuic: Boolean = false,
-    val killSwitch: Boolean = true,
     val autoReconnect: Boolean = true,
     val connectOnLaunch: Boolean = false,
     val splitTunnelBypass: Boolean = true,

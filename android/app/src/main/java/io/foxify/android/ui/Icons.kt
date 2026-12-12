@@ -12,6 +12,12 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
+import kotlin.math.acos
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Tabler outline icons, drawn as paths on a 24-unit grid.
@@ -47,6 +53,7 @@ object Tabler {
     const val Mail = "M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z M3 7l9 6l9 -6"
     const val Lock = "M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0 M8 11v-4a4 4 0 1 1 8 0v4"
     const val ChartLine = "M4 19l16 0 M4 15l4 -6l4 2l4 -5l4 4"
+    const val Key = "M10 13a5 5 0 1 1 -4 -7a5 5 0 0 1 4 7 M9.5 12.5l9.5 9.5 M15 18l2 -2 M18 21l2 -2"
 }
 
 @Composable
@@ -59,124 +66,151 @@ fun TablerIcon(
     filled: Boolean = false
 ) {
     Canvas(modifier = modifier.size(size)) {
-        val geometry = TablerPaths.get(path)
+        // Geometry is authored on a 24-unit grid; scale it to whatever we were given.
         val scale = this.size.minDimension / 24f
-        // strokeWidth is in dp; the geometry is scaled from the 24-unit grid above.
         val stroke = Stroke(
             width = strokeWidth.dp.toPx(),
             cap = StrokeCap.Round,
             join = StrokeJoin.Round
         )
-        for (segment: TablerPaths.Polyline in geometry) {
-            val scaled = Path().apply {
-                moveTo(segment.start.x * scale, segment.start.y * scale)
-                for (point in segment.points) lineTo(point.x * scale, point.y * scale)
+        for (polyline in TablerPaths.polylines(path)) {
+            // A one-point "polyline" is a dot ("M7 7h.01"); it still has to be drawn.
+            if (polyline.size == 1) {
+                drawCircle(tint, radius = stroke.width / 2f, center = polyline[0] * scale)
+                continue
             }
-            if (filled) drawPath(scaled, tint)
-            else drawPath(scaled, tint, style = stroke)
+            val drawn = Path().apply {
+                moveTo(polyline[0].x * scale, polyline[0].y * scale)
+                for (point in polyline.drop(1)) lineTo(point.x * scale, point.y * scale)
+            }
+            if (filled) drawPath(drawn, tint) else drawPath(drawn, tint, style = stroke)
         }
     }
 }
 
 /**
- * Minimal SVG-subset path parser: Tabler geometry is lines, arcs and move commands only,
- * and every glyph here is reduced to polylines by [TablerPaths].
+ * A small, exact parser for the SVG path subset Tabler uses.
+ *
+ * `M/L/H/V/C/S/A/Z` in both cases, with the lower-case forms relative to the current
+ * point — Mozilla's own icons mix both freely, and treating a relative command as
+ * absolute turns a circle into a tangle of straight lines.
+ *
+ * Curves and arcs are flattened to polylines here; Compose draws them at whatever size
+ * the caller asked for, so there is no quality loss to speak of at icon sizes.
  */
 object TablerPaths {
 
-    data class Polyline(val start: Offset, val points: List<Offset>)
+    private val cache = HashMap<String, List<List<Offset>>>()
+    private val token = Regex("[a-zA-Z]|-?\\d*\\.?\\d+(?:[eE][-+]?\\d+)?")
 
-    private val cache = HashMap<String, List<Polyline>>()
+    fun polylines(path: String): List<List<Offset>> = cache.getOrPut(path) { parse(path) }
 
-    fun get(path: String): List<Polyline> = cache.getOrPut(path) { parse(path) }
-
-    private fun parse(path: String): List<Polyline> {
-        val tokens = Regex("[a-zA-Z]|-?\\d*\\.?\\d+").findAll(path).map { it.value }.toList()
-        val out = mutableListOf<Polyline>()
-        var cursor = Offset.Zero
+    private fun parse(path: String): List<List<Offset>> {
+        val tokens = token.findAll(path).map { it.value }.toList()
+        val out = mutableListOf<List<Offset>>()
+        var current = Offset.Zero
         var start = Offset.Zero
-        var currentPoints = mutableListOf<Offset>()
-        var i = 0
+        var points = mutableListOf<Offset>()
+        var index = 0
+
+        fun number(offset: Int): Float = tokens[index + offset].toFloat()
 
         fun flush() {
-            if (currentPoints.size > 1) out += Polyline(currentPoints.first(), currentPoints.drop(1))
-            currentPoints = mutableListOf()
+            if (points.size > 1) out += points.toList()
+            points = mutableListOf()
         }
 
-        while (i < tokens.size) {
-            when (val token = tokens[i]) {
+        while (index < tokens.size) {
+            val command = tokens[index]
+            when (command) {
                 "M", "m" -> {
                     flush()
-                    val x = tokens[++i].toFloat()
-                    val y = tokens[++i].toFloat()
-                    cursor = if (token == "m") Offset(cursor.x + x, cursor.y + y) else Offset(x, y)
-                    start = cursor
-                    currentPoints = mutableListOf(cursor)
+                    val x = number(1)
+                    val y = number(2)
+                    current = if (command == "m") Offset(current.x + x, current.y + y) else Offset(x, y)
+                    start = current
+                    points.add(current)
+                    index += 3
                 }
                 "L", "l" -> {
-                    val x = tokens[++i].toFloat()
-                    val y = tokens[++i].toFloat()
-                    cursor = if (token == "l") Offset(cursor.x + x, cursor.y + y) else Offset(x, y)
-                    currentPoints += cursor
+                    val x = number(1)
+                    val y = number(2)
+                    current = if (command == "l") Offset(current.x + x, current.y + y) else Offset(x, y)
+                    points.add(current)
+                    index += 3
                 }
                 "H", "h" -> {
-                    val x = tokens[++i].toFloat()
-                    cursor = Offset(if (token == "h") cursor.x + x else x, cursor.y)
-                    currentPoints += cursor
+                    val x = number(1)
+                    current = Offset(if (command == "h") current.x + x else x, current.y)
+                    points.add(current)
+                    index += 2
                 }
                 "V", "v" -> {
-                    val y = tokens[++i].toFloat()
-                    cursor = Offset(cursor.x, if (token == "v") cursor.y + y else y)
-                    currentPoints += cursor
+                    val y = number(1)
+                    current = Offset(current.x, if (command == "v") current.y + y else y)
+                    points.add(current)
+                    index += 2
                 }
                 "C", "c" -> {
-                    val c1 = Offset(tokens[i + 1].toFloat(), tokens[i + 2].toFloat())
-                    val c2 = Offset(tokens[i + 3].toFloat(), tokens[i + 4].toFloat())
-                    val end = Offset(tokens[i + 5].toFloat(), tokens[i + 6].toFloat())
-                    i += 6
-                    val from = cursor
-                    for (step in 1..8) {
-                        val t = step / 8f
-                        currentPoints += bezier(from, c1, c2, end, t)
+                    val from = current
+                    var c1 = Offset(number(1), number(2))
+                    var c2 = Offset(number(3), number(4))
+                    var end = Offset(number(5), number(6))
+                    index += 7
+                    if (command == "c") {
+                        c1 = Offset(from.x + c1.x, from.y + c1.y)
+                        c2 = Offset(from.x + c2.x, from.y + c2.y)
+                        end = Offset(from.x + end.x, from.y + end.y)
                     }
-                    cursor = end
+                    for (step in 1..CURVE_STEPS) {
+                        points.add(cubic(from, c1, c2, end, step.toFloat() / CURVE_STEPS))
+                    }
+                    current = end
                 }
                 "S", "s" -> {
-                    val c2 = Offset(tokens[i + 1].toFloat(), tokens[i + 2].toFloat())
-                    val end = Offset(tokens[i + 3].toFloat(), tokens[i + 4].toFloat())
-                    i += 4
-                    val from = cursor
-                    for (step in 1..8) {
-                        val t = step / 8f
-                        currentPoints += bezier(from, from, c2, end, t)
+                    val from = current
+                    val previous = points.getOrNull(points.size - 2) ?: from
+                    var c2 = Offset(number(1), number(2))
+                    var end = Offset(number(3), number(4))
+                    index += 5
+                    if (command == "s") {
+                        c2 = Offset(from.x + c2.x, from.y + c2.y)
+                        end = Offset(from.x + end.x, from.y + end.y)
                     }
-                    cursor = end
+                    // The first control point mirrors the previous curve's second one.
+                    val c1 = if (points.size < 2) from
+                    else Offset(2 * from.x - previous.x, 2 * from.y - previous.y)
+                    for (step in 1..CURVE_STEPS) {
+                        points.add(cubic(from, c1, c2, end, step.toFloat() / CURVE_STEPS))
+                    }
+                    current = end
                 }
                 "A", "a" -> {
-                    // Arcs are approximated by sampling the ellipse between the endpoints.
-                    val rx = tokens[i + 1].toFloat()
-                    val ry = tokens[i + 2].toFloat()
-                    val large = tokens[i + 4].toFloat() != 0f
-                    val sweep = tokens[i + 5].toFloat() != 0f
-                    val end = Offset(tokens[i + 6].toFloat(), tokens[i + 7].toFloat())
-                    i += 7
-                    currentPoints += arc(cursor, end, rx, ry, large, sweep)
-                    cursor = end
+                    val from = current
+                    val rx = number(1)
+                    val ry = number(2)
+                    val large = tokens[index + 4].toFloat() != 0f
+                    val sweep = tokens[index + 5].toFloat() != 0f
+                    var end = Offset(number(6), number(7))
+                    index += 8
+                    if (command == "a") end = Offset(from.x + end.x, from.y + end.y)
+                    points.addAll(arc(from, end, rx, ry, large, sweep))
+                    current = end
                 }
                 "Z", "z" -> {
-                    currentPoints += start
+                    points.add(start)
                     flush()
-                    cursor = start
+                    current = start
+                    index += 1
                 }
-                else -> i++
+                else -> index += 1
             }
-            i++
         }
         flush()
         return out
     }
 
-    private fun bezier(p0: Offset, p1: Offset, p2: Offset, p3: Offset, t: Float): Offset {
+    private fun cubic(p0: Offset, p1: Offset, p2: Offset, p3: Offset, t: Float): Offset {
         val u = 1 - t
         val x = u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x
         val y = u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y
@@ -186,7 +220,7 @@ object TablerPaths {
     /**
      * Endpoint-to-centre conversion from the SVG implementation notes (F.6.5), then the
      * arc is sampled. Tabler draws circles this way ("a9 9 0 1 0 18 0"), and the same
-     * command draws the rounded corners on the shield, so it has to be exact.
+     * command rounds the corners on the shield, so it has to be exact.
      */
     private fun arc(
         from: Offset,
@@ -196,30 +230,31 @@ object TablerPaths {
         large: Boolean,
         sweep: Boolean
     ): List<Offset> {
-        var rx = kotlin.math.abs(rxIn)
-        var ry = kotlin.math.abs(ryIn)
+        var rx = abs(rxIn)
+        var ry = abs(ryIn)
         if (rx == 0f || ry == 0f) return listOf(to)
 
         val dx = (from.x - to.x) / 2f
         val dy = (from.y - to.y) / 2f
         val lambda = (dx * dx) / (rx * rx) + (dy * dy) / (ry * ry)
         if (lambda > 1f) {
-            val k = kotlin.math.sqrt(lambda)
+            val k = sqrt(lambda)
             rx *= k
             ry *= k
         }
         val sign = if (large != sweep) 1f else -1f
         val numerator = rx * rx * ry * ry - rx * rx * dy * dy - ry * ry * dx * dx
         val denominator = rx * rx * dy * dy + ry * ry * dx * dx
-        val factor = if (denominator == 0f) 0f else sign * kotlin.math.sqrt(kotlin.math.max(0f, numerator / denominator))
+        val factor = if (denominator == 0f) 0f
+        else sign * sqrt(max(0f, numerator / denominator))
         val cx = factor * (rx * dy / ry) + (from.x + to.x) / 2f
         val cy = factor * (-ry * dx / rx) + (from.y + to.y) / 2f
 
         fun angle(ux: Float, uy: Float, vx: Float, vy: Float): Float {
             val dot = ux * vx + uy * vy
-            val len = kotlin.math.sqrt((ux * ux + uy * uy) * (vx * vx + vy * vy))
-            if (len == 0f) return 0f
-            val raw = kotlin.math.acos((dot / len).coerceIn(-1f, 1f))
+            val length = sqrt((ux * ux + uy * uy) * (vx * vx + vy * vy))
+            if (length == 0f) return 0f
+            val raw = acos((dot / length).coerceIn(-1f, 1f))
             return if (ux * vy - uy * vx < 0) -raw else raw
         }
 
@@ -229,13 +264,16 @@ object TablerPaths {
         val vy = (-dy + factor * (ry * dx / rx)) / ry
         val startAngle = angle(1f, 0f, ux, uy)
         var delta = angle(ux, uy, vx, vy)
-        if (!sweep && delta > 0) delta -= (2 * Math.PI).toFloat()
-        if (sweep && delta < 0) delta += (2 * Math.PI).toFloat()
+        if (!sweep && delta > 0) delta -= TWO_PI
+        if (sweep && delta < 0) delta += TWO_PI
 
-        val steps = kotlin.math.max(8, (kotlin.math.abs(delta) * 8).toInt())
+        val steps = max(8, (abs(delta) * 8).toInt())
         return (1..steps).map { step ->
             val theta = startAngle + delta * step / steps
-            Offset(cx + rx * kotlin.math.cos(theta), cy + ry * kotlin.math.sin(theta))
+            Offset(cx + rx * cos(theta), cy + ry * sin(theta))
         }
     }
+
+    private const val CURVE_STEPS = 10
+    private val TWO_PI = (2 * Math.PI).toFloat()
 }

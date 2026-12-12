@@ -105,6 +105,13 @@ fun SignInScreen(
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !state.signingIn && email.isNotBlank() && password.isNotEmpty()
             )
+            if (!state.signingIn && (email.isBlank() || password.isEmpty())) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Enter your email and password to continue.",
+                    style = FxType.Dim.copy(fontSize = 10.5.sp)
+                )
+            }
         } else {
             Text(
                 if (state.codeMethod == "totp")
