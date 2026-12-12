@@ -1,0 +1,54 @@
+name: Bug report
+description: Something in Foxify behaves incorrectly
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Logs are in **Activity → Copy logs** — paste them below, but
+        remove anything you consider private (e.g. the exit IP).
+  - type: input
+    id: version
+    attributes:
+      label: Foxify version
+      description: Settings → About, or the release tag you downloaded
+      placeholder: 4.0.0
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 24H2 (26100)
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Tunnel mode
+      options: [System proxy, TUN, Both, Neither]
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Select Germany
+        2. Press power
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected / what happened
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log lines
+      render: text
+    validations:
+      required: false

@@ -1,0 +1,146 @@
+using System;
+using System.Collections.Generic;
+using System.Text.Json.Serialization;
+
+namespace Foxify.Engine;
+
+public enum ConnState { Disconnected, Connecting, Connected, Error }
+
+public sealed class Settings
+{
+    // Once-only reset of experimental transport-derived network defaults from older builds.
+    public int ConnectionSettingsVersion { get; set; }
+    public string UserAgent { get; set; } = "MozillaVPN/2.24.0 (sys:windows 10.0)";
+    public int Mtu { get; set; } = 1280;
+    public string IpMode { get; set; } = "dual_stack";
+    public int MixedPort { get; set; } = 1080;
+    public bool FragmentOnDpi { get; set; }
+    // Optional compatibility experiment; never route rejected UDP directly.
+    public bool BlockQuic443 { get; set; }
+    public bool TryAlternateEdges { get; set; } = true;
+    public bool ConnectOnLaunch { get; set; }
+    public bool TunEnabled { get; set; }
+    public bool SetSystemProxy { get; set; } = true;
+    public string LocalProxyUser { get; set; } = "";
+    public string LocalProxyPassword { get; set; } = "";
+    public string DnsProvider { get; set; } = "google";
+    public string CustomDoh { get; set; } = "";
+    public bool BypassLocalNetwork { get; set; } = true;
+    public string Theme { get; set; } = "dark";
+    public string FavoriteCountries { get; set; } = "";
+    public string CountryCode { get; set; } = "REC";
+    public string CityCode { get; set; } = "";
+    public string ServerHost { get; set; } = "";
+    public int ServerPort { get; set; }
+
+    public Settings Clone() => (Settings)MemberwiseClone();
+}
+
+public sealed class AuthData
+{
+    public string AccessToken { get; set; } = "";
+    public string RefreshToken { get; set; } = "";
+    public long ExpiresAt { get; set; }
+    public string Email { get; set; } = "";
+    public string Uid { get; set; } = "";
+    public bool Unlimited { get; set; }
+    public long QuotaMax { get; set; }
+    public long QuotaLeft { get; set; }
+}
+
+public sealed class VpnProtocol
+{
+    public string Name { get; set; } = "";
+    public string Host { get; set; } = "";
+    public int Port { get; set; }
+}
+
+public sealed class VpnServer
+{
+    public string Hostname { get; set; } = "";
+    public int Port { get; set; }
+    public bool Quarantined { get; set; }
+    public List<VpnProtocol> Protocols { get; set; } = new();
+}
+
+public sealed class VpnCity
+{
+    public string Name { get; set; } = "";
+    public string Code { get; set; } = "";
+    public List<VpnServer> Servers { get; set; } = new();
+}
+
+public sealed class VpnCountry
+{
+    public string Name { get; set; } = "";
+    public string Code { get; set; } = "";
+    public List<VpnCity> Cities { get; set; } = new();
+}
+
+public sealed class Candidate
+{
+    public string Host { get; set; } = "";
+    public int Port { get; set; }
+    public string CountryCode { get; set; } = "";
+    public string CountryName { get; set; } = "";
+    public string CityCode { get; set; } = "";
+    public string CityName { get; set; } = "";
+}
+
+public sealed class ProxyPass
+{
+    public string Token { get; set; } = "";
+    public long ExpiresAt { get; set; }
+}
+
+public sealed class Entitlement
+{
+    public long MaxBytes { get; set; }
+    public bool LimitedBandwidth { get; set; }
+    public long QuotaRemaining { get; set; }
+    public bool HasQuota { get; set; }
+}
+
+public sealed class LogEntry
+{
+    public string Time { get; set; } = "";
+    public string Level { get; set; } = "info";
+    public string Message { get; set; } = "";
+}
+
+public sealed class TrafficSnapshot
+{
+    public long RxRate { get; set; }
+    public long TxRate { get; set; }
+    public long ConnectedSeconds { get; set; }
+    public long TotalDownload { get; set; }
+    public long TotalUpload { get; set; }
+}
+
+public sealed class ServerRow
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Sub { get; set; } = "";
+    public string Code { get; set; } = "";
+    public string Ping { get; set; } = "";
+    public string CountryCode { get; set; } = "";
+    public string CityCode { get; set; } = "";
+    public bool IsAuto { get; set; }
+    public bool IsCity { get; set; }
+    public int Nodes { get; set; }
+}
+
+public sealed class VerificationRequiredException(string method) : Exception(
+    method == "totp"
+        ? "This account uses two-step authentication – enter the 6-digit code."
+        : "Firefox sent a confirmation code to your e-mail – enter it to finish signing in.")
+{
+    public string Method { get; } = method;
+}
+
+public sealed class ApiException(string message, int status = 0, int errno = 0) : Exception(message)
+{
+    public int Status { get; } = status;
+    public int Errno { get; } = errno;
+}

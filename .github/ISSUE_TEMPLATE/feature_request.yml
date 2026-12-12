@@ -1,0 +1,25 @@
+name: Feature request
+description: Suggest a capability or an interface change
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+    validations:
+      required: true
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Project constraints
+      options:
+        - label: I understand the UI must stay honest about unimplemented features (no fake toggles).
+          required: true
+        - label: I understand the design system is near-black + one dark-orange accent.
+          required: true

@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Foxify.App/Foxify.App.csproj" />
+    <Project Path="src/Foxify.Engine/Foxify.Engine.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Foxify.Tests/Foxify.Tests.csproj" />
+  </Folder>
+</Solution>

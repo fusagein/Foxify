@@ -1,0 +1,55 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    name: publish Foxify.exe
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+          dotnet-quality: ga
+
+      - name: Fetch bundled VPN core
+        shell: pwsh
+        run: ./scripts/fetch-core.ps1
+
+      - name: Publish single-file executable
+        shell: pwsh
+        run: |
+          dotnet publish src/Foxify.App/Foxify.App.csproj `
+            -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true `
+            -p:Version=${{ github.ref_name }} `
+            -o artifacts/win-x64
+          $files = Get-ChildItem artifacts/win-x64 -File
+          if ($files.Count -ne 1 -or $files[0].Name -ne "Foxify.exe") {
+            throw "Expected exactly one file (Foxify.exe), found: $($files.Name -join ', ')"
+          }
+          $hash = (Get-FileHash artifacts/win-x64/Foxify.exe -Algorithm SHA256).Hash
+          "SHA256 $hash" | Out-File -Encoding utf8 artifacts/win-x64/Foxify.exe.sha256
+
+      - name: Attach executable to the release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Foxify ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            artifacts/win-x64/Foxify.exe
+            artifacts/win-x64/Foxify.exe.sha256
+          body: |
+            Single-file Windows x64 build of Foxify.
+
+            - Download `Foxify.exe`, verify the SHA-256 in `Foxify.exe.sha256`, then run it.
+            - Requires Windows 10/11 and the Microsoft Edge WebView2 runtime (preinstalled on current Windows).
+            - Available locations appear after signing in with a Firefox Account that owns a VPN subscription.

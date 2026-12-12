@@ -1,0 +1,17 @@
+# build output
+bin/
+obj/
+artifacts/
+*.user
+
+# the VPN core is fetched, never committed (see scripts/fetch-core.*)
+src/Foxify.App/Assets/Core/*
+!src/Foxify.App/Assets/Core/.gitkeep
+
+# local data, secrets and tooling
+node_modules/
+.vs/
+.idea/
+*.log
+.DS_Store
+ui/snapshots/*.png

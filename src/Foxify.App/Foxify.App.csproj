@@ -1,0 +1,68 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <RootNamespace>Foxify.UI</RootNamespace>
+    <AssemblyName>Foxify</AssemblyName>
+    <ApplicationIcon>Assets/foxy.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>4.0.0</Version>
+    <AssemblyVersion>4.0.0.0</AssemblyVersion>
+    <FileVersion>4.0.0.0</FileVersion>
+    <Product>Foxify</Product>
+    <Company>Foxify</Company>
+    <Authors>fusagein</Authors>
+    <Description>Foxify — a minimal Windows client for the Firefox VPN network.</Description>
+    <Copyright>MIT</Copyright>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <TrimMode>partial</TrimMode>
+    <PublishTrimmed>false</PublishTrimmed>
+  </PropertyGroup>
+
+  <!-- One self-contained Foxify.exe: the Avalonia native libraries and the
+       VPN core (sing-box.exe + wintun.dll) are embedded and extracted at runtime. -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'win-x64' and '$(PublishSingleFile)' == 'true'">
+    <SelfContained>true</SelfContained>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <UseAppHost>true</UseAppHost>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Controls.WebView" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Diagnostics" Version="12.2.1" Condition="'$(Configuration)' == 'Debug'" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+    <AvaloniaResource Include="Icons\**" />
+  </ItemGroup>
+
+  <!-- The interface (HTML/CSS/JS) is embedded as plain resources and served to the
+       WebView over loopback by UiServer, so nothing is extracted next to the exe. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\ui\src\**\*"
+                      LogicalName="ui.src.%(RecursiveDir)%(Filename)%(Extension)"
+                      Exclude="..\..\ui\src\flags\**" />
+    <EmbeddedResource Include="..\..\ui\src\flags\**\*.png"
+                      LogicalName="Assets.Flags.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Foxify.Engine\Foxify.Engine.csproj" />
+  </ItemGroup>
+
+  <Target Name="RequireBundledCore" BeforeTargets="PrepareForBuild"
+          Condition="'$(RuntimeIdentifier)' == 'win-x64' and '$(PublishSingleFile)' == 'true'">
+    <Error Condition="'$(IncludeNativeLibrariesForSelfExtract)' != 'true'" Text="Single-file Foxify must include native libraries for self extraction." />
+    <Error Condition="'$(SelfContained)' != 'true'" Text="Single-file Foxify must be self-contained." />
+    <Error Condition="!Exists('$(MSBuildProjectDirectory)/Assets/Core/sing-box.exe')" Text="Bundled sing-box.exe is missing. Run scripts/fetch-core.(ps1|sh) first." />
+    <Error Condition="!Exists('$(MSBuildProjectDirectory)/Assets/Core/wintun.dll')" Text="Bundled wintun.dll is missing. Run scripts/fetch-core.(ps1|sh) first." />
+  </Target>
+</Project>
