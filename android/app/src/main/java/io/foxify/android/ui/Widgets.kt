@@ -49,7 +49,7 @@ fun Surface(
 }
 
 @Composable
-fun SectionLabel(text: String, modifier: Modifier = Modifier, trailing: String = "") {
+fun SectionLabel(text: String, trailing: String = "", modifier: Modifier = Modifier) {
     Row(
         modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 4.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -67,24 +67,24 @@ fun Divider(color: Color = Fx.LineSoft, inset: Dp = 0.dp) {
 
 /** A settings switch drawn as a real track and thumb, tinted with the accent. */
 @Composable
-fun Toggle(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
+fun Toggle(value: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     val track by animateColorAsState(
-        if (checked) Fx.AccentDeep else Fx.Surface3, label = "track"
+        if (value) Fx.AccentDeep else Fx.Surface3, label = "track"
     )
     val thumb by animateColorAsState(
-        if (checked) Fx.AccentSoft else Fx.Text3, label = "thumb"
+        if (value) Fx.AccentSoft else Fx.Text3, label = "thumb"
     )
     Box(
         Modifier
             .size(width = 38.dp, height = 22.dp)
             .clip(RoundedCornerShape(11.dp))
             .background(track)
-            .clickable(enabled = enabled) { onChange(!checked) },
+            .clickable(enabled = enabled) { onChange(!value) },
         contentAlignment = Alignment.CenterStart
     ) {
         Box(
             Modifier
-                .padding(start = if (checked) 19.dp else 3.dp)
+                .padding(start = if (value) 19.dp else 3.dp)
                 .size(16.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .background(thumb)

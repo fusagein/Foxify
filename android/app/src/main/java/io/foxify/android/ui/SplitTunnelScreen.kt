@@ -167,6 +167,6 @@ private fun AppRow(app: InstalledApps.Entry, blocked: Boolean, onToggle: () -> U
             )
         }
         Spacer(Modifier.width(10.dp))
-        Toggle(blocked, { onToggle() })
+        Toggle(blocked) { onToggle() }
     }
 }

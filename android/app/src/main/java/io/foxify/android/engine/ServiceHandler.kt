@@ -24,7 +24,9 @@ class ServiceHandler(private val service: FoxifyVpnService) : CommandServerHandl
     override fun setSystemProxyEnabled(enabled: Boolean) = Unit
 
     override fun getSystemProxyStatus(): SystemProxyStatus = SystemProxyStatus().apply {
-        isEnabled = false
+        // gomobile generates `getEnabled`/`setEnabled`, so the Kotlin property is `enabled`.
+        available = false
+        enabled = false
     }
 
     override fun connectSSHAgent(): Int = -1

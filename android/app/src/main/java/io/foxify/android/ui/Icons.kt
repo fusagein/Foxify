@@ -84,22 +84,22 @@ fun TablerIcon(
  */
 private object TablerPaths {
 
-    data class Segment(val start: Offset, val points: List<Offset>)
+    data class Polyline(val start: Offset, val points: List<Offset>)
 
-    private val cache = HashMap<String, List<Segment>>()
+    private val cache = HashMap<String, List<Polyline>>()
 
-    fun get(path: String): List<Segment> = cache.getOrPut(path) { parse(path) }
+    fun get(path: String): List<Polyline> = cache.getOrPut(path) { parse(path) }
 
-    private fun parse(path: String): List<Segment> {
+    private fun parse(path: String): List<Polyline> {
         val tokens = Regex("[a-zA-Z]|-?\\d*\\.?\\d+").findAll(path).map { it.value }.toList()
-        val out = mutableListOf<Segment>()
+        val out = mutableListOf<Polyline>()
         var cursor = Offset.Zero
         var start = Offset.Zero
         var currentPoints = mutableListOf<Offset>()
         var i = 0
 
         fun flush() {
-            if (currentPoints.size > 1) out += Segment(currentPoints.first(), currentPoints.drop(1))
+            if (currentPoints.size > 1) out += Polyline(currentPoints.first(), currentPoints.drop(1))
             currentPoints = mutableListOf()
         }
 

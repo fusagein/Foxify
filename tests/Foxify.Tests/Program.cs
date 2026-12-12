@@ -303,7 +303,8 @@ using (var backend = new AppBackend())
     var settings = backend.Store.Settings;
     settings.SetSystemProxy = false;
     backend.SaveSettings(settings);
-    Check(new Store(Path.Combine(hygieneRoot, "Foxify")).Settings.SetSystemProxy == false, "settings round-trip to disk");
+    Check(new Store(backend.Store.DataDir).Settings.SetSystemProxy == false,
+        "settings round-trip to disk");
 }
 Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", null);
 if (Directory.Exists(hygieneRoot)) Directory.Delete(hygieneRoot, true);

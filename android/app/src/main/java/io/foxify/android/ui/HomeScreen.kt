@@ -240,8 +240,8 @@ private fun ConnectButton(state: UiState, onClick: () -> Unit) {
         !state.signedIn -> "Sign in to connect"
         else -> "Connect"
     }
-    val background = when {
-        !enabled -> Fx.Surface2
+    val background: Brush = when {
+        !enabled -> Brush.horizontalGradient(listOf(Fx.Surface2, Fx.Surface2))
         state.connected -> Brush.horizontalGradient(listOf(Fx.Surface3, Fx.Surface2))
         else -> Brush.horizontalGradient(listOf(Fx.Accent, Fx.AccentDeep))
     }

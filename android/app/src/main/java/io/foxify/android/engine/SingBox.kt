@@ -78,5 +78,8 @@ object SingBox {
         Libbox.newCommandServer(handler, platform)
 
     /** The proxy status the core reports back to its command channel. */
-    fun systemProxyOff(): SystemProxyStatus = SystemProxyStatus().apply { isEnabled = false }
+    fun systemProxyOff(): SystemProxyStatus = SystemProxyStatus().apply {
+        available = false
+        enabled = false
+    }
 }

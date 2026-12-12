@@ -125,7 +125,7 @@ class FoxifyViewModel(app: Application) : AndroidViewModel(app) {
         measureVisibleLatency()
         loadInstalledApps()
         refreshQuota()
-        _state.update { it.copy(coreVersion = SingBox.version()) }
+        _state.update { it.copy(coreVersion = SingBox.version) }
     }
 
     // ---- store and core -----------------------------------------------------------

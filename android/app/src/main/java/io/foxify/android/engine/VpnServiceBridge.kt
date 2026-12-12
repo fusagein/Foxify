@@ -137,8 +137,10 @@ object VpnServiceBridge {
         val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
         return runCatching {
             @Suppress("DEPRECATION")
+            @Suppress("DEPRECATION")
             val info = wifi?.connectionInfo
-            WIFIState(info?.SSID?.trim('"') ?: "", info?.BSSID ?: "")
+            // gomobile exposes these as getSSID()/getBSSID(), i.e. the ssid/bssid properties.
+            WIFIState(info?.ssid?.trim('"') ?: "", info?.bssid ?: "")
         }.getOrDefault(WIFIState("", ""))
     }
 

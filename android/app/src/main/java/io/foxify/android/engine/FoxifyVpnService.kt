@@ -175,7 +175,7 @@ class FoxifyVpnService : VpnService() {
         // Keep local traffic local: the LAN must stay reachable while the tunnel is up.
         if (pendingBypassLan) {
             listOf("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16")
-                .forEach(builder::addExclusion)
+                .forEach { excludeLanRange(builder, it) }
         }
         if (pendingMetered && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             builder.setMetered(true)
@@ -247,9 +247,12 @@ class FoxifyVpnService : VpnService() {
         }.onFailure { CoreController.onDebug("status channel unavailable: ${it.message}") }
     }
 
-    private fun Builder.addExclusion(cidr: String) {
+    /** Adds a LAN range as a route that the tunnel does not claim. */
+    private fun excludeLanRange(builder: Builder, cidr: String) {
         val parts = cidr.split("/")
-        runCatching { addRoute(parts[0], parts[1].toInt()) }
+        if (parts.size != 2) return
+        val prefix = parts[1].toIntOrNull() ?: return
+        runCatching { builder.addRoute(parts[0], prefix) }
     }
 
     private fun fail(message: String) {
@@ -282,8 +285,9 @@ class FoxifyVpnService : VpnService() {
         runCatching { server?.closeService() }
         runCatching { server?.close() }
         server = null
-        runCatching { descriptor?.close() }
+        val open: ParcelFileDescriptor? = descriptor
         descriptor = null
+        if (open != null) runCatching { open.close() }
         isRunning = false
     }
 
