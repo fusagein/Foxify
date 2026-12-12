@@ -138,6 +138,10 @@ Foxify is a small client for a specific upstream, not a general-purpose VPN suit
 - No telemetry, no analytics, no crash reporting.
 - Local data lives in `%APPDATA%\Foxify`: `settings.json`, DPAPI-protected token files and `usage.json`.
 
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
+
 ## Credits
 
 - [Avalonia](https://avaloniaui.net/) — desktop shell and window chrome
