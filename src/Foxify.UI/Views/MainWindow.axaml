@@ -17,11 +17,13 @@
   <Border x:Name="Root" CornerRadius="10" ClipToBounds="True" Background="{StaticResource Bg}"
           BorderBrush="#2A231E" BorderThickness="1">
     <Grid RowDefinitions="44,*">
-
       <!-- ======================= title bar ======================= -->
       <Grid x:Name="TitleBar" ColumnDefinitions="Auto,*,Auto" Background="#0B0A09"
-            PointerPressed="OnTitleBarPressed">
+            WindowDecorationProperties.ElementRole="TitleBar">
         <Border Grid.ColumnSpan="3" Height="1" VerticalAlignment="Bottom" Background="#1A1614" />
+        <!-- Double-click the caption to maximise, like a system title bar. The role above
+             covers dragging and snapping on Win32; this keeps other platforms equal. -->
+        <Grid Grid.ColumnSpan="2" Background="Transparent" DoubleTapped="OnTitleBarDoubleTapped" />
 
         <StackPanel Orientation="Horizontal" Spacing="9" Margin="14,0,0,0" VerticalAlignment="Center">
           <Border Width="20" Height="20" CornerRadius="6" Background="{StaticResource BrandGradient}">
@@ -43,16 +45,21 @@
           </Border>
         </StackPanel>
 
-        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Stretch">
-          <Button Classes="naked" Padding="12,0" Click="OnMinimise" CornerRadius="0" ToolTip.Tip="Minimise">
-            <c:Icon Data="{x:Static c:Icons.Minus}" Size="16" Thickness="1.6" Foreground="{StaticResource Text2}" />
+        <StackPanel x:Name="CaptionButtons" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Stretch">
+          <Button Classes="caption" Click="OnMinimise" ToolTip.Tip="Minimise"
+                  WindowDecorationProperties.ElementRole="MinimizeButton">
+            <c:Icon Data="{x:Static c:Icons.Minus}" Size="12" Thickness="1.2"
+                    Foreground="{StaticResource Text2}" />
           </Button>
-          <Button Classes="naked" Padding="12,0" Click="OnMaximise" CornerRadius="0" ToolTip.Tip="Maximise">
-            <c:Icon Data="{x:Static c:Icons.Square}" Size="13" Thickness="1.4" Foreground="{StaticResource Text2}" />
+          <Button Classes="caption" Click="OnMaximise" ToolTip.Tip="Maximise"
+                  WindowDecorationProperties.ElementRole="MaximizeButton">
+            <c:Icon x:Name="MaximiseGlyph" Data="{x:Static c:Icons.Square}" Size="13" Thickness="1.1"
+                    Foreground="{StaticResource Text2}" />
           </Button>
-          <Button Classes="naked" Padding="12,0" Click="OnClose" CornerRadius="0" ToolTip.Tip="Close to tray"
-                  Background="Transparent" Name="CloseButton">
-            <c:Icon Data="{x:Static c:Icons.X}" Size="15" Thickness="1.6" Foreground="{StaticResource Text2}" />
+          <Button Classes="caption close" Click="OnClose" ToolTip.Tip="Close to tray"
+                  WindowDecorationProperties.ElementRole="CloseButton">
+            <c:Icon Data="{x:Static c:Icons.X}" Size="13" Thickness="1.2"
+                    Foreground="{StaticResource Text2}" />
           </Button>
         </StackPanel>
       </Grid>
@@ -61,7 +68,7 @@
       <Grid Grid.Row="1" ColumnDefinitions="196,*">
 
         <!-- sidebar -->
-        <Grid RowDefinitions="*,Auto" Background="#0B0A09">
+        <Grid Background="#0B0A09">
           <Border Grid.ColumnSpan="2" Width="1" HorizontalAlignment="Right" Background="#171412" />
 
           <StackPanel Margin="12,14,12,0" Spacing="3">
@@ -101,34 +108,8 @@
               </StackPanel>
             </RadioButton>
 
-            <Border Height="1" Background="#171412" Margin="4,10,4,10" />
-
-            <Border Classes="inset" Padding="11,10" Background="#100E0C" BorderBrush="#1D1916">
-              <StackPanel Spacing="6">
-                <TextBlock Text="QUICK" Classes="caps" FontSize="8.5" />
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                  <Ellipse x:Name="QuickDot" Width="5" Height="5" Fill="{StaticResource Text3}"
-                           VerticalAlignment="Center" />
-                  <TextBlock x:Name="QuickText" Text="Idle" FontSize="10.5" Foreground="{StaticResource Text2}" />
-                </StackPanel>
-                <Button x:Name="QuickButton" Classes="ghost" Padding="9,5" Click="OnQuickToggle">
-                  <TextBlock x:Name="QuickLabel" Text="Connect" FontSize="10.5"
-                             Foreground="{StaticResource Text2}" HorizontalAlignment="Center" />
-                </Button>
-              </StackPanel>
-            </Border>
           </StackPanel>
 
-          <StackPanel Grid.Row="1" Margin="12,0,12,12" Spacing="6">
-            <Border Height="1" Background="#171412" Margin="0,0,0,8" />
-            <Button Classes="naked" Padding="8,7" HorizontalAlignment="Stretch"
-                    HorizontalContentAlignment="Left" Click="OnOpenGitHub">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <c:Icon Data="{x:Static c:Icons.Code}" Size="14" Foreground="{StaticResource Text3}" />
-                <TextBlock Text="Source" FontSize="11" Foreground="{StaticResource Text3}" />
-              </StackPanel>
-            </Button>
-          </StackPanel>
         </Grid>
 
         <!-- pages -->
@@ -158,6 +139,28 @@
           </Grid>
         </Grid>
       </Grid>
+          <!-- ======================= resize grips ======================= -->
+          <!-- A frameless window has no system border to grab, so these edge strips map
+               to the real Win32 resize hit-tests. 5 px matches the grab width Windows
+               gives a normal frame. -->
+          <Grid x:Name="Grips">
+            <Border Height="5" VerticalAlignment="Top" Background="Transparent"
+                    WindowDecorationProperties.ElementRole="ResizeN" />
+            <Border Height="5" VerticalAlignment="Bottom" Background="Transparent"
+                    WindowDecorationProperties.ElementRole="ResizeS" />
+            <Border Width="5" HorizontalAlignment="Left" Background="Transparent"
+                    WindowDecorationProperties.ElementRole="ResizeW" />
+            <Border Width="5" HorizontalAlignment="Right" Background="Transparent"
+                    WindowDecorationProperties.ElementRole="ResizeE" />
+            <Border Width="11" Height="11" HorizontalAlignment="Left" VerticalAlignment="Top"
+                    Background="Transparent" WindowDecorationProperties.ElementRole="ResizeNW" />
+            <Border Width="11" Height="11" HorizontalAlignment="Right" VerticalAlignment="Top"
+                    Background="Transparent" WindowDecorationProperties.ElementRole="ResizeNE" />
+            <Border Width="11" Height="11" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                    Background="Transparent" WindowDecorationProperties.ElementRole="ResizeSW" />
+            <Border Width="11" Height="11" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                    Background="Transparent" WindowDecorationProperties.ElementRole="ResizeSE" />
+          </Grid>
     </Grid>
   </Border>
 </Window>

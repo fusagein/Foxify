@@ -1,0 +1,17 @@
+# Gradle and build output
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# The sing-box core is fetched by CI, never committed (118 MB per AAR).
+app/libs/*.aar
+*.apk
+*.aab
+*.keystore
+*.jks

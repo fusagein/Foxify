@@ -36,7 +36,10 @@ internal static class Program
 
         AppBuilder.Configure<ShowcaseApp>()
             .UseSkia()
-            .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+            // The windows job renders with the custom caption; the Linux CI job has no
+            // Win32 backend, so it falls back to plain client-area drawing.
+            .UsePlatformDetect()
+            .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = OperatingSystem.IsWindows() })
             .SetupWithoutStarting();
 
         var failures = 0;

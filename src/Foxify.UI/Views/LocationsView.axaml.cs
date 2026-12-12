@@ -1,21 +1,35 @@
 using System;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Foxify.UI.ViewModels;
 
 namespace Foxify.UI.Views;
 
 public partial class LocationsView : UserControl
 {
+    private bool _autoLoaded;
+
     public LocationsView()
     {
         InitializeComponent();
-        AttachedToVisualTree += (_, _) =>
-        {
-            if (DataContext is MainViewModel vm && vm.Countries.Count == 0) vm.RebuildTiles();
-        };
+        AttachedToVisualTree += (_, _) => OnShown();
     }
 
+    /// <summary>
+    /// The page is created once and hidden/shown by the shell, so "first shown" is the
+    /// moment to mirror the engine's directory and, if the install has never fetched one,
+    /// to fetch it. Without this the page stayed empty after a cold start.
+    /// </summary>
+    private void OnShown()
+    {
+        if (DataContext is not MainViewModel vm) return;
+        vm.RebuildTiles();
+        if (_autoLoaded || vm.Countries.Count > 0) return;
+        _autoLoaded = true;
+        // Let the frame paint the loading state before the request starts.
+        Dispatcher.UIThread.Post(() => _ = vm.RefreshAsync(), DispatcherPriority.Background);
+    }
 
     private void OnFilter(object? sender, RoutedEventArgs e)
     {

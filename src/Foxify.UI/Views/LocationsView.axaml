@@ -13,10 +13,11 @@
       <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
         <Border Classes="inset" Padding="10,7" Width="230" CornerRadius="8">
           <Grid ColumnDefinitions="Auto,*">
-            <c:Icon Data="{x:Static c:Icons.Search}" Size="14" Foreground="{StaticResource Text3}" />
-            <TextBox x:Name="SearchBox" Grid.Column="1" Text="{Binding Search, Mode=TwoWay}"
-                     PlaceholderText="Search country or city" Background="Transparent" BorderThickness="0"
-                     Padding="6,0" MinHeight="18" FontSize="12" />
+            <c:Icon Data="{x:Static c:Icons.Search}" Size="14" VerticalAlignment="Center"
+                    Foreground="{StaticResource Text3}" />
+            <TextBox x:Name="SearchBox" Classes="plain" Grid.Column="1" Text="{Binding Search, Mode=TwoWay}"
+                     PlaceholderText="Search country or city" Background="Transparent" BorderBrush="Transparent"
+                     BorderThickness="0" Padding="7,0,0,0" MinHeight="18" FontSize="12" />
           </Grid>
         </Border>
         <StackPanel Orientation="Horizontal" Spacing="4">
@@ -31,61 +32,96 @@
         </StackPanel>
       </StackPanel>
 
-      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-        <Button Classes="ghost" Click="OnRefresh" Padding="11,7">
-          <StackPanel Orientation="Horizontal" Spacing="7">
-            <c:Icon Data="{x:Static c:Icons.Refresh}" Size="13" Foreground="{StaticResource Text2}" />
-            <TextBlock Text="Refresh" FontSize="11.5" Foreground="{StaticResource Text2}" />
-          </StackPanel>
-        </Button>
-      </StackPanel>
+      <Button Grid.Column="1" Classes="ghost" Click="OnRefresh" Padding="11,7" Name="RefreshButton">
+        <StackPanel Orientation="Horizontal" Spacing="7">
+          <c:Icon Data="{x:Static c:Icons.Refresh}" Size="13" Foreground="{StaticResource Text2}" />
+          <TextBlock Text="Refresh" FontSize="11.5" Foreground="{StaticResource Text2}" />
+        </StackPanel>
+      </Button>
     </Grid>
 
     <Border Grid.Row="1" Height="1" Background="{StaticResource LineSoft}" Margin="0,16,0,0" />
 
-    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Margin="0,6,0,0">
-      <ItemsControl ItemsSource="{Binding Filtered}">
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate>
-            <WrapPanel Orientation="Horizontal" />
-          </ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:CountryTile">
-            <Button Classes="tile" Click="OnTile" Tag="{Binding}" Margin="0,10,10,0" Padding="0"
-                    Background="Transparent" BorderThickness="0" CornerRadius="12">
-              <Border Width="212" Padding="14,12" CornerRadius="12"
-                      Background="{Binding Selected, Converter={x:Static conv:SelectedBrushConverter.Background}}"
-                      BorderBrush="{Binding Selected, Converter={x:Static conv:SelectedBrushConverter.Border}}"
-                      BorderThickness="1">
-                <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
-                  <Border Width="32" Height="24" CornerRadius="4" Background="{StaticResource Surface3}"
-                          ClipToBounds="True" VerticalAlignment="Center">
-                    <Grid>
-                      <c:Icon Data="{x:Static c:Icons.World}" Size="13" Foreground="{StaticResource Text3}"
-                              IsVisible="{Binding !HasFlag}" />
-                      <Image Source="{Binding Flag, Converter={x:Static conv:FlagConverter.Instance}}" Stretch="UniformToFill" />
-                    </Grid>
-                  </Border>
-                  <StackPanel Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center" Spacing="1">
-                    <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold"
-                               TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{Binding Sub}" FontSize="10.5" Foreground="{StaticResource Text3}"
-                               TextTrimming="CharacterEllipsis" />
-                  </StackPanel>
-                  <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Ping}" FontSize="10.5" FontFamily="{StaticResource MonoFont}"
-                               Foreground="{StaticResource Text3}" HorizontalAlignment="Right"
-                               IsVisible="{Binding HasPing}" />
-                  </StackPanel>
-                  <Border Grid.Row="1" Grid.ColumnSpan="3" Height="1" Background="{StaticResource LineSoft}"
-                          Margin="0,10,0,0" IsVisible="{Binding IsCity}" />
-                </Grid>
-              </Border>
-            </Button>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-    </ScrollViewer>
+    <Grid Grid.Row="2">
+
+      <!-- the directory -->
+      <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,6,0,0" IsVisible="{Binding !ShowLocationsBlank}">
+        <ItemsControl ItemsSource="{Binding Filtered}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:CountryTile">
+              <Button Classes="tile" Click="OnTile" Tag="{Binding}" Margin="0,10,10,0" Padding="0"
+                      Background="Transparent" BorderThickness="0" CornerRadius="12">
+                <Border Width="212" Padding="14,12" CornerRadius="12"
+                        Background="{Binding Selected, Converter={x:Static conv:SelectedBrushConverter.Background}}"
+                        BorderBrush="{Binding Selected, Converter={x:Static conv:SelectedBrushConverter.Border}}"
+                        BorderThickness="1">
+                  <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+                    <Border Width="32" Height="24" CornerRadius="4" Background="{StaticResource Surface3}"
+                            ClipToBounds="True" VerticalAlignment="Center">
+                      <Grid>
+                        <c:Icon Data="{x:Static c:Icons.World}" Size="13" Foreground="{StaticResource Text3}"
+                                IsVisible="{Binding !HasFlag}" />
+                        <Image Source="{Binding Flag, Converter={x:Static conv:FlagConverter.Instance}}"
+                               Stretch="UniformToFill" />
+                      </Grid>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center" Spacing="1">
+                      <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold"
+                                 TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding Sub}" FontSize="10.5" Foreground="{StaticResource Text3}"
+                                 TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Ping}" FontSize="10.5" FontFamily="{StaticResource MonoFont}"
+                                 Foreground="{StaticResource Text3}" HorizontalAlignment="Right"
+                                 IsVisible="{Binding HasPing}" />
+                    </StackPanel>
+                    <Border Grid.Row="1" Grid.ColumnSpan="3" Height="1" Background="{StaticResource LineSoft}"
+                            Margin="0,10,0,0" IsVisible="{Binding IsCity}" />
+                  </Grid>
+                </Border>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+
+      <!-- nothing matches the search -->
+      <StackPanel VerticalAlignment="Top" Margin="0,54,0,0" Spacing="6"
+                  IsVisible="{Binding ShowLocationsEmpty}" HorizontalAlignment="Center">
+        <c:Icon Data="{x:Static c:Icons.Search}" Size="20" Foreground="{StaticResource Text3}"
+                HorizontalAlignment="Center" />
+        <TextBlock Text="No matches" FontSize="12.5" HorizontalAlignment="Center" />
+        <TextBlock Text="{Binding LocationsEmptyFiltered}" FontSize="11" HorizontalAlignment="Center"
+                   Foreground="{StaticResource Text3}" />
+      </StackPanel>
+
+      <!-- the directory is genuinely empty: say why, and give the way out -->
+      <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" MaxWidth="330"
+                  IsVisible="{Binding ShowLocationsBlank}">
+        <Border Width="44" Height="44" CornerRadius="12" Background="{StaticResource Surface2}"
+                HorizontalAlignment="Center" BorderBrush="{StaticResource Line}" BorderThickness="1">
+          <c:Icon Data="{x:Static c:Icons.World}" Size="20" Foreground="{StaticResource Text3}" />
+        </Border>
+        <TextBlock Text="{Binding LocationsEmptyTitle}" FontSize="13.5" FontWeight="SemiBold"
+                   HorizontalAlignment="Center" TextAlignment="Center" />
+        <TextBlock Text="{Binding LocationsEmptyBody}" FontSize="11.5" HorizontalAlignment="Center"
+                   TextAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource Text3}" />
+        <TextBlock Text="{Binding DirectoryError}" FontSize="10.5" Foreground="{StaticResource Text3}"
+                   FontFamily="{StaticResource MonoFont}" HorizontalAlignment="Center" TextAlignment="Center"
+                   TextWrapping="Wrap" IsVisible="{Binding HasDirectoryError}" />
+        <Button Classes="primary" Padding="14,8" HorizontalAlignment="Center" Click="OnRefresh">
+          <StackPanel Orientation="Horizontal" Spacing="7">
+            <c:Icon Data="{x:Static c:Icons.Refresh}" Size="13" Foreground="{StaticResource AccentInk}" />
+            <TextBlock Text="Load locations" FontSize="11.5" Foreground="{StaticResource AccentInk}" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+    </Grid>
   </Grid>
 </UserControl>

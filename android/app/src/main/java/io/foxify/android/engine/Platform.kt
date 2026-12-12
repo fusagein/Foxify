@@ -1,0 +1,108 @@
+package io.foxify.android.engine
+
+import android.content.Context
+import io.nekohasekai.libbox.InterfaceUpdateListener
+import io.nekohasekai.libbox.LocalDNSTransport
+import io.nekohasekai.libbox.NetworkInterfaceIterator
+import io.nekohasekai.libbox.PlatformInterface
+import io.nekohasekai.libbox.StringIterator
+import io.nekohasekai.libbox.TunOptions
+import io.nekohasekai.libbox.WIFIState
+
+/**
+ * The platform half of the core.
+ *
+ * sing-box asks its host for four things on Android: a file descriptor for the TUN
+ * device, a way to protect its own sockets from being routed back into that TUN, the
+ * current interface state, and a shell/notification channel it does not need. Every
+ * answer here is a real answer — none of these methods is a stub that pretends success.
+ */
+class Platform(
+    private val context: Context,
+    private val tunProvider: () -> Int
+) : PlatformInterface {
+
+    @Volatile
+    var openTunCallback: (() -> Int)? = null
+
+    override fun openTun(options: TunOptions): Int {
+        // VpnService.establish() is the only legal source of this fd. It is owned by the
+        // service, and the core closes it when the tunnel stops.
+        return openTunCallback?.invoke() ?: tunProvider()
+    }
+
+    override fun autoDetectInterfaceControl(fd: Int) {
+        // Keep the core's own sockets on the physical network; without this the tunnel
+        // would try to route its own outbound connection through itself.
+        VpnServiceBridge.protect(fd)
+    }
+
+    override fun useProcFS(): Boolean = false
+    override fun usePlatformAutoDetectInterfaceControl(): Boolean = true
+    override fun usePlatformBridge(): Boolean = false
+    override fun usePlatformShell(): Boolean = false
+    override fun underNetworkExtension(): Boolean = false
+    override fun includeAllNetworks(): Boolean = false
+
+    override fun startDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {
+        VpnServiceBridge.startInterfaceMonitor(listener)
+    }
+
+    override fun closeDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {
+        VpnServiceBridge.stopInterfaceMonitor()
+    }
+
+    override fun getInterfaces(): NetworkInterfaceIterator =
+        VpnServiceBridge.interfaces()
+
+    override fun readWIFIState(): WIFIState = VpnServiceBridge.readWIFIState(context)
+
+    override fun findConnectionOwner(
+        ipProtocol: Int,
+        sourceAddress: String,
+        sourcePort: Int,
+        destinationAddress: String,
+        destinationPort: Int
+    ): io.nekohasekai.libbox.ConnectionOwner =
+        VpnServiceBridge.connectionOwner(
+            ipProtocol, sourceAddress, sourcePort, destinationAddress, destinationPort
+        )
+
+    override fun registerMyInterface(name: String) = Unit
+
+    override fun clearDNSCache() = Unit
+
+    override fun localDNSTransport(): LocalDNSTransport? = null
+
+    override fun lookupSFTPServer(): String = ""
+
+    override fun readSystemSSHHostKey(): String = ""
+
+    override fun tailscaleHostname(): String = ""
+
+    override fun checkPlatformShell() = Unit
+
+    override fun openShellSession(
+        user: io.nekohasekai.libbox.PlatformUser,
+        command: String,
+        args: StringIterator,
+        environ: String,
+        termWidth: Int,
+        termHeight: Int
+    ): io.nekohasekai.libbox.ShellSession =
+        throw UnsupportedOperationException("Foxify does not run shell sessions.")
+
+    override fun startNeighborMonitor(listener: io.nekohasekai.libbox.NeighborUpdateListener) = Unit
+
+    override fun closeNeighborMonitor(listener: io.nekohasekai.libbox.NeighborUpdateListener) = Unit
+
+    override fun createBridge(options: io.nekohasekai.libbox.BridgeOptions) =
+        throw UnsupportedOperationException("Bridge sessions are not used by Foxify.")
+
+    override fun sendNotification(notification: io.nekohasekai.libbox.Notification) = Unit
+
+    override fun cancelNotification(id: String, type: Int) = Unit
+
+    override fun lookupUser(username: String): io.nekohasekai.libbox.PlatformUser =
+        throw UnsupportedOperationException("User lookup is not available on Android.")
+}

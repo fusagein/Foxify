@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- The control plane (Firefox Accounts, Mozilla Guardian, the server directory) is
+         HTTPS only. Nothing in Foxify talks plaintext. -->
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>

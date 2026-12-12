@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:Foxify.UI.Controls">
 
   <!-- =========================================================== base =========================================================== -->
   <Style Selector="Window">
@@ -145,6 +146,39 @@
     <Setter Property="Background" Value="{StaticResource Surface2}" />
   </Style>
 
+  <!-- Caption buttons: 46 x 44 like a system caption, square corners, and a red
+       hover only on close. They sit inside the extended client area, so they must
+       look and behave like the real thing on Windows. -->
+  <Style Selector="Button.caption">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Width" Value="46" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.caption /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="0" />
+  </Style>
+  <Style Selector="Button.caption:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#1C1815" />
+  </Style>
+  <Style Selector="Button.caption:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="#272220" />
+  </Style>
+  <Style Selector="Button.caption.close:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#C42B1C" />
+  </Style>
+  <Style Selector="Button.caption.close:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="#B0261A" />
+  </Style>
+  <Style Selector="Button.caption.close:pointerover c|Icon">
+    <Setter Property="Foreground" Value="#FFFFFF" />
+  </Style>
+
   <!-- =========================================================== inputs =========================================================== -->
   <Style Selector="TextBox">
     <Setter Property="Background" Value="{StaticResource Inset}" />
@@ -158,9 +192,21 @@
     <Setter Property="FontSize" Value="12.5" />
     <Setter Property="MinHeight" Value="36" />
   </Style>
+  <!-- Fluent paints the placeholder through a template binding with a 0.54 opacity
+       overlay, which lands on the inset surface as an almost invisible grey. Own the
+       brush instead of inheriting it. -->
+  <Style Selector="TextBox">
+    <Setter Property="PlaceholderForeground" Value="{StaticResource Text3}" />
+  </Style>
   <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
     <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
     <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <!-- A field that sits inside its own inset frame (the location search) must not paint
+       a second border on focus: the frame already owns that job. -->
+  <Style Selector="TextBox.plain:focus /template/ Border#PART_BorderElement">
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
   </Style>
   <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement">
     <Setter Property="BorderBrush" Value="{StaticResource LineStrong}" />

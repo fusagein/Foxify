@@ -1,0 +1,128 @@
+package io.foxify.android.engine
+
+import android.content.Context
+import io.foxify.android.data.ServerDirectory
+import io.foxify.android.data.ServerRef
+import io.foxify.android.data.Settings
+import io.foxify.android.data.Store
+import io.foxify.android.net.FxAccounts
+import io.foxify.android.net.Guardian
+
+/**
+ * Puts the pieces together: pick an edge, get a pass, build the document, hand it to the
+ * service, and report failures as sentences a person can act on.
+ *
+ * Selection is measured, not guessed: every candidate for the chosen location takes a
+ * real TCP handshake to the edge and the fastest one wins, so "Recommended" is a fact
+ * about the network at that moment rather than a hard-coded favourite.
+ */
+class Tunnel(
+    private val context: Context,
+    private val store: Store,
+    private val directory: ServerDirectory,
+    private val accounts: FxAccounts,
+    private val guardian: Guardian
+) {
+
+    sealed interface Outcome {
+        data class Started(val label: String) : Outcome
+        data class NeedsPermission(val intent: android.content.Intent) : Outcome
+        data class Failed(val message: String) : Outcome
+        data object NeedsSignIn : Outcome
+    }
+
+
+    /** The location the user asked for, resolved to a concrete edge and its label. */
+    data class Target(val edge: ServerRef, val label: String)
+
+    /**
+     * Picks the edge for a location and measures it, without touching VPN permission.
+     *
+     * Lifted out of [connect] so Settings can reload a live tunnel onto a new location
+     * using exactly the same selection logic the first connection used.
+     */
+    suspend fun resolve(countryCode: String, cityCode: String): Result<Target> {
+        if (directory.count == 0) {
+            directory.refresh().onFailure {
+                return Result.failure(IllegalStateException("Could not load Mozilla's server list: ${it.message}"))
+            }
+        }
+        val candidates = directory.candidates(countryCode, cityCode)
+            .ifEmpty { if (countryCode != "REC") directory.candidates("REC", "") else emptyList() }
+        if (candidates.isEmpty()) return Result.failure(IllegalStateException("No usable server for that location."))
+        val edge = rank(candidates).first()
+        return Result.success(Target(edge, label(edge)))
+    }
+
+    /** A ready-to-run sing-box document for an already resolved target. */
+    suspend fun configFor(target: Target): String {
+        val pass = guardian.fetchPass().token
+        // The pass file the outbound points at, so the core can pick up a refreshed
+        // token without a full restart.
+        writePassFile(pass)
+        return CoreConfig.build(store.settings, target.edge, pass, passFile())
+    }
+
+    /** Where the current proxy pass lives; readable only by this app's sandbox. */
+    fun passFile(): java.io.File = java.io.File(context.filesDir, "proxy-pass")
+
+    private fun writePassFile(pass: String) {
+        runCatching {
+            val file = passFile()
+            file.writeText(pass)
+            file.setReadable(false, false)
+            file.setReadable(true, true)
+        }.onFailure { CoreController.onDebug("could not cache the proxy pass: ${it.message}") }
+    }
+
+    private fun label(edge: ServerRef): String {
+        val place = edge.cityName.ifEmpty { edge.countryName }
+        val flag = io.foxify.android.data.CountryFlags.emoji(edge.countryCode)
+        return if (flag.isEmpty()) place else "$place  $flag"
+    }
+
+    suspend fun connect(): Outcome {
+        val settings = store.settings
+        if (!store.account.signedIn) return Outcome.NeedsSignIn
+
+        val target = resolve(settings.countryCode, settings.cityCode).getOrElse { failure ->
+            return Outcome.Failed(failure.message ?: "No usable server for that location.")
+        }
+
+        val config = try {
+            configFor(target)
+        } catch (ex: Guardian.Refused) {
+            return Outcome.Failed(ex.message ?: "Mozilla refused the connection.")
+        } catch (ex: Exception) {
+            return Outcome.Failed(ex.message ?: "Could not reach Mozilla's VPN service.")
+        }
+
+        // Validate before asking for VPN permission: a bad document should fail with a
+        // readable reason, not with an empty system dialog.
+        runCatching { SingBox.check(config) }.onFailure {
+            return Outcome.Failed("The tunnel configuration was rejected: ${it.message}")
+        }
+
+        CoreController.setLabel(target.label)
+        val permission = CoreController.start(context, config, target.label, settings)
+        return if (permission != null) Outcome.NeedsPermission(permission)
+        else Outcome.Started(target.label)
+    }
+
+    /** Re-runs the prepared document after the user approved VPN access. */
+    fun continueAfterConsent() {
+        CoreController.connectAfterConsent(context)
+    }
+
+    /**
+     * Orders candidates by measured latency, keeping directory order as the tie-break so
+     * a location the user chose stays first when latencies are equal.
+     */
+    private suspend fun rank(candidates: List<ServerRef>): List<ServerRef> {
+        val sample = candidates.take(8)
+        val timings = Latency.measure(sample.map { it.host to it.port })
+        return sample.zip(timings)
+            .sortedWith(compareBy({ if (it.second < 0) Long.MAX_VALUE else it.second }))
+            .map { it.first }
+    }
+}

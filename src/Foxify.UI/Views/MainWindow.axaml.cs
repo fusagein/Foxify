@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -7,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Foxify.Engine;
+using Foxify.UI.Controls;
 using Foxify.UI.ViewModels;
 
 namespace Foxify.UI.Views;
@@ -18,6 +18,13 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        // The custom title bar is the real Windows caption (extended client area):
+        // the system owns dragging, snapping, double-click and the work-area maths,
+        // so the only thing left to do here is keep our own glyph and frame in sync.
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == WindowStateProperty) OnWindowStateChanged();
+        };
     }
 
 
@@ -64,15 +71,26 @@ public partial class MainWindow : Window
     private void UpdateChrome()
     {
         if (_vm is null) return;
-        var accent = Accent(_vm.AccentHex);
-        TopDot.Fill = accent;
+        TopDot.Fill = Accent(_vm.AccentHex);
         TopState.Text = _vm.StateLabel.Length > 0
             ? char.ToUpperInvariant(_vm.StateLabel[0]) + _vm.StateLabel[1..].ToLowerInvariant()
             : "Idle";
-        QuickDot.Fill = accent;
-        QuickText.Text = _vm.IsConnected ? _vm.LocationName : _vm.StateLabel.ToLowerInvariant();
-        QuickLabel.Text = _vm.IsConnected || _vm.IsConnecting ? "Disconnect" : "Connect";
         UpdateSettingsBadges();
+    }
+
+    /// <summary>
+    /// Maximised, a rounded, bordered frame would show a seam against the screen edge,
+    /// so the shell drops to a square, borderless surface and the caption glyph turns
+    /// into "restore".
+    /// </summary>
+    private void OnWindowStateChanged()
+    {
+        var maximised = WindowState == WindowState.Maximized;
+        Root.CornerRadius = new CornerRadius(maximised ? 0 : 10);
+        Root.BorderThickness = new Thickness(maximised ? 0 : 1);
+        MaximiseGlyph.Data = maximised ? Icons.WindowRestore : Icons.Square;
+        MaximiseGlyph.Width = maximised ? 13 : 12;
+        MaximiseGlyph.Height = maximised ? 13 : 12;
     }
 
     private void UpdateSettingsBadges()
@@ -81,26 +99,14 @@ public partial class MainWindow : Window
         if (_vm is null) return;
     }
 
-    private async void OnQuickToggle(object? sender, RoutedEventArgs e)
-    {
-        if (_vm is not null) await _vm.ToggleConnectionAsync();
-    }
-
-    private void OnOpenGitHub(object? sender, RoutedEventArgs e)
-    {
-        try { Process.Start(new ProcessStartInfo("https://github.com/fusagein/Foxify") { UseShellExecute = true }); }
-        catch { }
-    }
-
     // ---------------------------------------------------------------- window chrome
-    private void OnTitleBarPressed(object? sender, PointerPressedEventArgs e)
-    {
-        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) BeginMoveDrag(e);
-    }
+    private void OnTitleBarDoubleTapped(object? sender, TappedEventArgs e) => ToggleMaximise();
 
     private void OnMinimise(object? sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 
-    private void OnMaximise(object? sender, RoutedEventArgs e) =>
+    private void OnMaximise(object? sender, RoutedEventArgs e) => ToggleMaximise();
+
+    private void ToggleMaximise() =>
         WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 
     private void OnClose(object? sender, RoutedEventArgs e) => Close();

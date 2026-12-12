@@ -1,0 +1,192 @@
+package io.foxify.android.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.foxify.android.data.Format
+import io.foxify.android.engine.CoreController
+
+/**
+ * Diagnostics.
+ *
+ * The screen a support conversation needs: what the core is, whether the interface is
+ * up, what it has counted, and the last few hundred lines it logged. Logs are local
+ * only and can be copied out; nothing is uploaded.
+ */
+@Composable
+fun DiagnosticsScreen(state: UiState, onRefresh: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = Fx.Page)
+            .padding(bottom = 24.dp)
+    ) {
+        Surface(Modifier.fillMaxWidth(), color = Fx.Surface, radius = Fx.RMd) {
+            Column(Modifier.padding(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Core", style = FxType.Caps)
+                    Spacer(Modifier.weight(1f))
+                    Pill(
+                        state.phase.name.lowercase(),
+                        when (state.phase) {
+                            CoreController.Phase.Connected -> Fx.Ok
+                            CoreController.Phase.Error -> Fx.Err
+                            CoreController.Phase.Connecting -> Fx.Warn
+                            else -> Fx.Text3
+                        },
+                        Fx.Surface2,
+                        Fx.Line
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                StatRow("sing-box", state.coreVersion.ifEmpty { "not loaded" })
+                StatRow("Tunnel", if (state.connected) "up" else "down")
+                StatRow("Location", state.label)
+                StatRow("Server list", "${state.directoryCount} countries")
+                StatRow("Uplink total", Format.bytes(state.stats.uplinkTotal))
+                StatRow("Downlink total", Format.bytes(state.stats.downlinkTotal))
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        Surface(Modifier.fillMaxWidth(), color = Fx.Surface, radius = Fx.RMd) {
+            Column(Modifier.padding(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Log", style = FxType.Caps)
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        "${state.logs.size} lines",
+                        style = FxType.Dim.copy(fontSize = 10.sp)
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                if (state.logs.isEmpty()) {
+                    Text("Nothing logged yet.", style = FxType.Dim)
+                } else {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(Fx.RSm))
+                            .background(Fx.Inset)
+                            .padding(10.dp)
+                    ) {
+                        Column {
+                            for (line in state.logs.takeLast(60)) {
+                                Text(
+                                    line,
+                                    style = FxType.Mono.copy(
+                                        fontSize = 10.sp,
+                                        color = logColor(line)
+                                    )
+                                )
+                                Spacer(Modifier.height(2.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "Nothing on this screen leaves the device. Copying the log is the only way it moves.",
+            style = FxType.Dim.copy(fontSize = 10.sp)
+        )
+    }
+}
+
+private fun logColor(line: String): Color = when {
+    line.contains("ERROR", true) || line.contains("FATAL", true) -> Fx.Err
+    line.contains("WARN", true) -> Fx.Warn
+    else -> Fx.Text2
+}
+
+/** About: what this is, what it is built on, and the licences that come with it. */
+@Composable
+fun AboutScreen(state: UiState, onCopyLogs: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = Fx.Page)
+            .padding(bottom = 24.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .width(46.dp)
+                    .height(46.dp)
+                    .clip(RoundedCornerShape(Fx.RMd))
+                    .background(Fx.AccentTint),
+                contentAlignment = Alignment.Center
+            ) {
+                TablerIcon(Tabler.ShieldCheck, size = 24.dp, tint = Fx.Accent)
+            }
+            Spacer(Modifier.width(13.dp))
+            Column {
+                Text("Foxify", style = FxType.Title.copy(fontSize = 22.sp))
+                Text("Firefox VPN client for Android", style = FxType.Dim)
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        Text("Version $FOXIFY_VERSION", style = FxType.Body.copy(fontSize = 12.5.sp))
+        Spacer(Modifier.height(4.dp))
+        Text("Core ${state.coreVersion.ifEmpty { "—" }}", style = FxType.Dim)
+
+        Spacer(Modifier.height(18.dp))
+        Surface(Modifier.fillMaxWidth(), color = Fx.Surface, radius = Fx.RMd) {
+            Column(Modifier.padding(14.dp)) {
+                Text("How it works", style = FxType.Caps)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Foxify signs in to your Firefox Account, asks Mozilla's Guardian service for a " +
+                        "short-lived proxy pass, and runs an HTTP/2 tunnel to the nearest Mozilla edge " +
+                        "through sing-box. The pass is refreshed on every connection; nothing is proxied " +
+                        "to us, because there is no us.",
+                    style = FxType.Dim.copy(lineHeight = 17.sp)
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Surface(Modifier.fillMaxWidth(), color = Fx.Surface, radius = Fx.RMd) {
+            Column(Modifier.padding(14.dp)) {
+                Text("Built with", style = FxType.Caps)
+                Spacer(Modifier.height(6.dp))
+                StatRow("sing-box / libbox", "GPL-3.0")
+                StatRow("Jetpack Compose", "Apache-2.0")
+                StatRow("Kotlin", "Apache-2.0")
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Foxify is an independent client. Firefox, Mozilla VPN and sing-box are the " +
+                        "property of their respective owners.",
+                    style = FxType.Dim.copy(fontSize = 10.sp, lineHeight = 15.sp)
+                )
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+        GhostButton("Copy diagnostics log", onCopyLogs, Modifier.fillMaxWidth())
+    }
+}

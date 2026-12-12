@@ -14,6 +14,8 @@
 
   <ItemGroup>
     <PackageReference Include="Avalonia.Headless" Version="12.2.1" />
+    <!-- Only used so a Windows runner can render the real caption; harmless elsewhere. -->
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
     <PackageReference Include="Avalonia.Skia" Version="12.2.1" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
   </ItemGroup>

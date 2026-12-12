@@ -24,7 +24,8 @@ public static class Icons
     public static Geometry ChevronRight { get; } = Geometry.Parse("M9 6l6 6l-6 6");
     public static Geometry X { get; } = Geometry.Parse("M18 6l-12 12 M6 6l12 12");
     public static Geometry Minus { get; } = Geometry.Parse("M5 12h14");
-    public static Geometry Square { get; } = Geometry.Parse("M4 4h16v16H4z");
+    /// <summary>Maximise glyph: a 24-grid rectangle that sits like a system caption box.</summary>
+    public static Geometry Square { get; } = Geometry.Parse("M5.5 5.5h13v13h-13z");
     public static Geometry ArrowUp { get; } = Geometry.Parse("M12 5l0 14 M18 11l-6 -6 M6 11l6 -6");
     public static Geometry ArrowDown { get; } = Geometry.Parse("M12 5l0 14 M18 13l-6 6 M6 13l6 6");
     public static Geometry ShieldCheck { get; } = Geometry.Parse("M11.46 20.846a12 12 0 0 1 -7.96 -14.846a12 12 0 0 0 8.5 -3a12 12 0 0 0 8.5 3a12 12 0 0 1 -.09 7.06 M15 19l2 2l4 -4");
@@ -55,7 +56,8 @@ public static class Icons
     public static Geometry ChartLine { get; } = Geometry.Parse("M4 19l16 0 M4 15l4 -6l4 2l4 -5l4 4");
     public static Geometry ListDetails { get; } = Geometry.Parse("M13 5h8 M13 9h5 M13 15h8 M13 19h5 M3 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z M3 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z");
     public static Geometry Key { get; } = Geometry.Parse("M10.5 13.5l4.5 4.5l2 -2l-1.5 -1.5l1.5 -1.5l-2 -2l-1 1l-4.5 -4.5a2.121 2.121 0 1 0 -3 3a2.121 2.121 0 0 0 3 3z M5.5 9.5l2 2");
-    public static Geometry WindowRestore { get; } = Geometry.Parse("M12 3v12 M8 7l4 -4l4 4 M3 17h18 M5 21h14");
+    /// <summary>Restore glyph: the classic two overlapping squares.</summary>
+    public static Geometry WindowRestore { get; } = Geometry.Parse("M8.5 8.5h10v10h-10z M5.5 15.5v-10h10");
 
     /// <summary>Builds a single-path icon that inherits Foreground and is stroked like Tabler.</summary>
     public static Avalonia.Controls.Shapes.Path Way(Geometry data, double size = 18, double thickness = 1.8)

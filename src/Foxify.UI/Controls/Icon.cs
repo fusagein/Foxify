@@ -50,8 +50,10 @@ public sealed class Icon : TemplatedControl
         var geometry = Data;
         if (geometry is null) return;
 
+        // A horizontal rule (the caption's minus) has zero height, so the guard must not
+        // be "both axes present" — it is only "something to draw".
         var bounds = geometry.Bounds;
-        if (bounds.Width <= 0 || bounds.Height <= 0) return;
+        if (bounds.Width <= 0 && bounds.Height <= 0) return;
 
         var scale = Size / 24d;
         using (context.PushTransform(Matrix.CreateScale(scale, scale)))

@@ -33,6 +33,7 @@ public sealed class CountryTile : ViewModelBase
     public required string Flag { get; init; }
     public bool IsAuto { get; init; }
     public bool IsCity { get; init; }
+    public bool Favourite { get; init; }
     public string Ping { get; set; } = "";
 
     private bool _selected;
@@ -226,13 +227,75 @@ public sealed class MainViewModel : ViewModelBase
 
     public ObservableCollection<LogRow> Logs { get; } = new();
     public ObservableCollection<CountryTile> Countries { get; } = new();
+
+    /// <summary>
+    /// Empty-state copy for the Locations page. A fresh install has no cached directory,
+    /// so the page must explain that instead of rendering a blank canvas.
+    /// </summary>
+    public string LocationsEmptyTitle => DirectoryState switch
+    {
+        "failed" => "The location directory could not be loaded",
+        "loading" => "Loading the location directory",
+        _ => "No locations yet"
+    };
+
+    public string LocationsEmptyBody => DirectoryState switch
+    {
+        "failed" =>
+            "Foxify could not reach Mozilla's server directory. Check the connection and refresh.",
+        "loading" =>
+            "Fetching the current edge list from Mozilla.",
+        _ => "Refresh to fetch the current edge list from Mozilla."
+    };
+
+    public bool ShowLocationsEmpty =>
+        Countries.Count == 0 || Filtered.Count == 0 && Search.Trim().Length > 0;
+
+    public bool ShowLocationsBlank => Countries.Count == 0;
+
+    public bool HasDirectoryError => DirectoryError.Length > 0;
+
+    public string LocationsEmptyFiltered =>
+        $"Nothing matches \u201c{Search.Trim()}\u201d.";
+
+    private string _directoryState = "idle";
+    /// <summary>idle | loading | ready | failed — drives the Locations empty state.</summary>
+    public string DirectoryState
+    {
+        get => _directoryState;
+        private set
+        {
+            if (!Set(ref _directoryState, value)) return;
+            Raise(nameof(LocationsEmptyTitle));
+            Raise(nameof(LocationsEmptyBody));
+            Raise(nameof(ShowLocationsEmpty));
+            Raise(nameof(ShowLocationsBlank));
+        }
+    }
+
+    private string _directoryError = "";
+    public string DirectoryError
+    {
+        get => _directoryError;
+        private set
+        {
+            if (!Set(ref _directoryError, value)) return;
+            Raise(nameof(HasDirectoryError));
+        }
+    }
     public ObservableCollection<CountryTile> Filtered { get; } = new();
 
     private string _search = "";
     public string Search
     {
         get => _search;
-        set { if (Set(ref _search, value)) RebuildFilter(); }
+        set
+        {
+            if (!Set(ref _search, value)) return;
+            RebuildFilter();
+            Raise(nameof(ShowLocationsEmpty));
+            Raise(nameof(LocationsEmptyFiltered));
+        }
     }
 
     private string _countryFilter = "all";
@@ -402,11 +465,36 @@ public sealed class MainViewModel : ViewModelBase
 
     public async Task RefreshAsync()
     {
-        await _engine.RefreshServersAsync();
-        await _engine.MeasureLatencyAsync();
+        if (_refreshing) return;
+        _refreshing = true;
+        DirectoryState = Countries.Count == 0 ? "loading" : "ready";
         RebuildTiles();
-        Publish();
+        try
+        {
+            var ok = await _engine.RefreshServersAsync();
+            DirectoryError = ok ? "" : _engine.Directory.LastError;
+            _engine.RefreshRows();
+            RebuildTiles();
+            DirectoryState = Countries.Count == 0 ? "failed" : "ready";
+            if (Countries.Count > 0)
+            {
+                await _engine.MeasureLatencyAsync();
+                RebuildTiles();
+            }
+        }
+        catch (Exception ex)
+        {
+            DirectoryError = ex.Message;
+            DirectoryState = Countries.Count == 0 ? "failed" : "ready";
+        }
+        finally
+        {
+            _refreshing = false;
+            Publish();
+        }
     }
+
+    private bool _refreshing;
 
     public void RebuildTiles()
     {
@@ -418,7 +506,10 @@ public sealed class MainViewModel : ViewModelBase
                 Code = row.CountryCode,
                 Name = row.Name,
                 Sub = row.Sub,
-                Group = row.IsAuto ? "favourites" : row.IsCity ? "cities" : "countries",
+                // "Favourites" is a user collection, not a row kind, so the auto row is a
+                // normal location and only visible through the favourite flag.
+                Group = row.IsCity ? "cities" : "countries",
+                Favourite = row.IsAuto || FavoriteLocations.Contains(_engine.Store.Settings.FavoriteCountries, row.CountryCode),
                 Flag = FlagPath(row.CountryCode),
                 IsAuto = row.IsAuto,
                 IsCity = row.IsCity,
@@ -428,6 +519,10 @@ public sealed class MainViewModel : ViewModelBase
             });
         }
         RebuildFilter();
+        Raise(nameof(ShowLocationsEmpty));
+        Raise(nameof(ShowLocationsBlank));
+        Raise(nameof(LocationsEmptyTitle));
+        Raise(nameof(LocationsEmptyBody));
     }
 
     public void RebuildFilter()
@@ -436,13 +531,16 @@ public sealed class MainViewModel : ViewModelBase
         var query = Search.Trim();
         foreach (var tile in Countries)
         {
-            if (CountryFilter != "all" && tile.Group != CountryFilter && !(CountryFilter == "countries" && tile.Group == "cities")) continue;
+            if (CountryFilter == "countries" && tile.Group != "countries") continue;
+            if (CountryFilter == "cities" && tile.Group != "cities") continue;
+            if (CountryFilter == "favourites" && !tile.Favourite) continue;
             if (query.Length > 0
                 && !tile.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
                 && !tile.Sub.Contains(query, StringComparison.OrdinalIgnoreCase)
                 && !tile.Code.Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
             Filtered.Add(tile);
         }
+        Raise(nameof(ShowLocationsEmpty));
     }
 
     public void SelectTile(CountryTile tile)
