@@ -230,7 +230,7 @@ class FxAccounts(private val store: Store) {
         "Accept-Encoding" to "identity"
     )
 
-    private const val BLOCKED =
+    private val BLOCKED: String =
         "Mozilla's security check refused this sign-in from the app (HTTP 406). " +
             "This is Mozilla's bot wall, not your password: sign in from a network it " +
             "trusts, or update Foxify for a newer sign-in path."
