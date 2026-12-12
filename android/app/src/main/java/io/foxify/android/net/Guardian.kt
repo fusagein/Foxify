@@ -32,17 +32,23 @@ class Guardian(private val store: Store, private val accounts: FxAccounts) {
     /** Non-null when the account may not connect, with the reason to show. */
     class Refused(message: String) : Exception(message)
 
+    /**
+     * A fresh proxy pass.
+     *
+     * The token is left alone unless it was actually refused: forcing a refresh on every
+     * connection would rotate the account session for no reason, and a revoked session
+     * must surface as "sign in again" rather than silently retrying.
+     */
     suspend fun fetchPass(): ProxyPass {
-        var token = accounts.accessToken()
-        try {
-            return pass(token)
+        val token = accounts.accessToken()
+        return try {
+            pass(token)
         } catch (ex: Refused) {
-            token = accounts.accessToken(force = true)
-            try {
-                return pass(token)
-            } catch (retry: Refused) {
-                if (!retry.message!!.contains("activation", true)) activate(token)
-                return pass(token)
+            if (ex.message.orEmpty().contains("activation", true)) {
+                activate(token)
+                pass(token)
+            } else {
+                throw ex
             }
         }
     }

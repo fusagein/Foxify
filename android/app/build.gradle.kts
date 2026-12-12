@@ -11,7 +11,9 @@ android {
 
     defaultConfig {
         applicationId = "io.foxify.android"
-        minSdk = 24
+        // 26 is the floor for java.time and java.util.Base64 without desugaring: the
+        // usage meter and the Firefox Accounts client both rely on them.
+        minSdk = 26
         targetSdk = 35
         versionCode = 4100
         versionName = "4.1.0"
