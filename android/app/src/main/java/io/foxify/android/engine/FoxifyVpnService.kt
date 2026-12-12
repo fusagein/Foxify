@@ -285,9 +285,11 @@ class FoxifyVpnService : VpnService() {
         runCatching { server?.closeService() }
         runCatching { server?.close() }
         server = null
-        val open: ParcelFileDescriptor? = descriptor
+        val openDescriptor: ParcelFileDescriptor? = descriptor
         descriptor = null
-        if (open != null) runCatching { open.close() }
+        if (openDescriptor != null) {
+            runCatching { openDescriptor.close() }
+        }
         isRunning = false
     }
 

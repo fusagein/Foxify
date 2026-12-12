@@ -133,11 +133,11 @@ object VpnServiceBridge {
         return ListIteratorAdapter(list)
     }
 
+    // connectionInfo has been deprecated since S; the core only needs the SSID/BSSID and
+    // there is no public replacement, so the deprecation is silenced once, here.
     fun readWIFIState(context: Context): WIFIState {
         val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
         return runCatching {
-            @Suppress("DEPRECATION")
-            @Suppress("DEPRECATION")
             val info = wifi?.connectionInfo
             // gomobile exposes these as getSSID()/getBSSID(), i.e. the ssid/bssid properties.
             WIFIState(info?.ssid?.trim('"') ?: "", info?.bssid ?: "")

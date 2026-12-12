@@ -67,7 +67,7 @@ fun TablerIcon(
             cap = StrokeCap.Round,
             join = StrokeJoin.Round
         )
-        for (segment in geometry.segments) {
+        for (segment: TablerPaths.Polyline in geometry) {
             val scaled = Path().apply {
                 moveTo(segment.start.x * scale, segment.start.y * scale)
                 for (point in segment.points) lineTo(point.x * scale, point.y * scale)
@@ -82,7 +82,7 @@ fun TablerIcon(
  * Minimal SVG-subset path parser: Tabler geometry is lines, arcs and move commands only,
  * and every glyph here is reduced to polylines by [TablerPaths].
  */
-private object TablerPaths {
+object TablerPaths {
 
     data class Polyline(val start: Offset, val points: List<Offset>)
 
