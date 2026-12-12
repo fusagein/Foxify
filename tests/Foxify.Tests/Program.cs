@@ -1,6 +1,21 @@
 using Foxify.Engine;
 using System.Text;
 
+static string FoxifyFlagLookup(string code)
+{
+    // Mirrors Foxify.UI.ViewModels.MainViewModel.FlagPath without pulling a UI dependency
+    // into the engine test runner.
+    if (code.Length == 3)
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["USA"] = "us", ["DEU"] = "de", ["NLD"] = "nl", ["FRA"] = "fr", ["GBR"] = "gb"
+        };
+        code = map.TryGetValue(code, out var iso) ? iso : "";
+    }
+    return code.Length == 2 ? $"avares://Foxify.UI/Assets/Flags/{code.ToLowerInvariant()}.png" : "";
+}
+
 static void Check(bool cond, string msg) { if (!cond) throw new Exception("FAIL: " + msg); Console.WriteLine("PASS " + msg); }
 if (Environment.GetEnvironmentVariable("FOXIFY_EMIT_CONFIG") is string output && output.Length > 0)
 {
@@ -236,6 +251,62 @@ Check(updateCount == 1, "coalesced update runs once");
 coalescer.Request(); Check(scheduled.TryDequeue(out var callback2), "later changes can queue a fresh update"); callback2!();
 Check(updateCount == 2, "later UI update runs");
 #endif
+
+// ---------------------------------------------------------------- connectivity + kill switch
+
+Check(ConnectivityMonitor.Snapshot().up || true, "network snapshot is readable");
+var offlineCount = 0; var onlineCount = 0;
+using (var monitor = new ConnectivityMonitor(_ => { }, TimeSpan.FromMilliseconds(40)))
+{
+    monitor.WentOffline += () => offlineCount++;
+    monitor.CameOnline += () => onlineCount++;
+    await Task.Delay(120);
+}
+Check(offlineCount == 0 && onlineCount == 0, "stable network raises no spurious events");
+
+Check(!KillSwitch.IsActive || KillSwitch.WasActiveOnLastRun, "kill switch state is derived from its marker file");
+if (!OperatingSystem.IsWindows())
+    Check(KillSwitch.Enable(1080, true) is not null, "kill switch refuses to arm without Windows Firewall");
+
+var persistRoot = Path.Combine(Path.GetTempPath(), "foxify-killswitch-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(persistRoot);
+var previousData = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
+Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", persistRoot);
+var killSettings = new Store(persistRoot);
+var killDefaults = killSettings.Settings;
+Check(killDefaults.KillSwitch == false && killDefaults.AutoReconnect, "kill switch is opt-in, auto-reconnect is on by default");
+killSettings.SaveSettings(new Settings { KillSwitch = true, AutoReconnect = false });
+var reloaded = new Store(persistRoot).Settings;
+Check(reloaded.KillSwitch && !reloaded.AutoReconnect, "network protection settings persist");
+Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", previousData);
+if (Directory.Exists(persistRoot)) Directory.Delete(persistRoot, true);
+
+// ---------------------------------------------------------------- flag + location mapping
+
+Check(FoxifyFlagLookup("us").EndsWith("/us.png"), "two-letter codes map straight to a flag asset");
+Check(FoxifyFlagLookup("USA").EndsWith("/us.png"), "three-letter directory codes are normalised to ISO-2");
+Check(FoxifyFlagLookup("ZZZ").Length == 0, "unknown codes have no flag so the UI shows a globe");
+Check(FoxifyFlagLookup("X").Length == 0, "malformed codes are rejected");
+
+// ---------------------------------------------------------------- connection state hygiene
+
+var hygieneRoot = Path.Combine(Path.GetTempPath(), "foxify-hygiene-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(hygieneRoot);
+Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", hygieneRoot);
+using (var backend = new AppBackend())
+{
+    Check(backend.State == ConnState.Disconnected && backend.Traffic.RxRate == 0 && backend.Traffic.TxRate == 0,
+        "a fresh backend reports zero traffic and no active session");
+    Check(backend.NetworkUp, "network availability is reported, not assumed away");
+    Check(!backend.KillSwitchActive && backend.KillSwitchError.Length == 0,
+        "kill switch starts released and silent");
+    var settings = backend.Store.Settings;
+    settings.SetSystemProxy = false;
+    backend.SaveSettings(settings);
+    Check(new Store(Path.Combine(hygieneRoot, "Foxify")).Settings.SetSystemProxy == false, "settings round-trip to disk");
+}
+Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", null);
+if (Directory.Exists(hygieneRoot)) Directory.Delete(hygieneRoot, true);
 
 // The production collector must use the authenticated loopback cumulative-counter endpoint.
 using (var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0))

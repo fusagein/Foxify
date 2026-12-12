@@ -1,13 +1,16 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:controls="using:Avalonia.Controls"
              x:Class="Foxify.UI.App"
              RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://Foxify.UI/Theme/Tokens.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
   <Application.Styles>
     <FluentTheme />
-    <Style Selector="Window">
-      <Setter Property="Background" Value="#090807" />
-      <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI, sans-serif" />
-    </Style>
+    <StyleInclude Source="avares://Foxify.UI/Theme/Controls.axaml" />
   </Application.Styles>
 </Application>

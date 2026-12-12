@@ -26,6 +26,10 @@ public sealed class Settings
     public string DnsProvider { get; set; } = "google";
     public string CustomDoh { get; set; } = "";
     public bool BypassLocalNetwork { get; set; } = true;
+    /// <summary>Block all traffic except the proxy while the tunnel is up (Windows Firewall).</summary>
+    public bool KillSwitch { get; set; }
+    /// <summary>Reconnect when the local network comes back or the core dies unexpectedly.</summary>
+    public bool AutoReconnect { get; set; } = true;
     public string Theme { get; set; } = "dark";
     public string FavoriteCountries { get; set; } = "";
     public string CountryCode { get; set; } = "REC";

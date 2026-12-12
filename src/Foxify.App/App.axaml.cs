@@ -1,27 +1,20 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.IO;
-using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
-using Avalonia.Media;
-using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using Foxify.Engine;
-using Foxify.UI.Hosting;
+using Foxify.UI.Views;
 
 namespace Foxify.UI;
 
 public partial class App : Application
 {
     private AppBackend? _backend;
-    private UiServer? _server;
     private TrayIcon? _tray;
     private MainWindow? _window;
     private bool _exiting;
@@ -43,6 +36,7 @@ public partial class App : Application
 
         desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
+        // The VPN core ships inside the single-file bundle and is extracted by the engine on demand.
         AppBackend.AssetResolver = name => name switch
         {
             "core/sing-box.exe" => AssetLoader.Open(new Uri("avares://Foxify/Assets/Core/sing-box.exe")),
@@ -51,20 +45,13 @@ public partial class App : Application
         };
 
         _backend = new AppBackend();
-        _server = new UiServer(new Dictionary<string, string> { ["flags"] = "Assets.Flags" });
 
         _window = new MainWindow();
-        _window.Boot(_backend, _server.StartUri);
+        _window.Boot(_backend);
+        _window.Closing += OnWindowClosing;
 
         desktop.MainWindow = _window;
         desktop.Exit += (_, _) => Shutdown();
-
-        _window.Closing += (_, e) =>
-        {
-            if (_exiting) return;
-            e.Cancel = true;
-            HideToTray();
-        };
 
         CreateTray();
 
@@ -86,25 +73,39 @@ public partial class App : Application
             menu.Add(open);
             menu.Add(new NativeMenuItemSeparator());
 
+            var toggle = new NativeMenuItem("Connect / Disconnect");
+            toggle.Click += (_, _) => _ = Task.Run(() => _backend?.ToggleFromTrayAsync());
+            menu.Add(toggle);
+
             var disconnect = new NativeMenuItem("Disconnect");
-            disconnect.Click += (_, _) => _ = Task.Run(() => _backend?.DisconnectSafelyAsync());
+            disconnect.Click += (_, _) => _ = Task.Run(async () =>
+            {
+                if (_backend is not null) await _backend.DisconnectSafelyAsync().ConfigureAwait(false);
+            });
             menu.Add(disconnect);
 
+            menu.Add(new NativeMenuItemSeparator());
             var exit = new NativeMenuItem("Exit");
             exit.Click += (_, _) => ExitApplication();
             menu.Add(exit);
 
-            _tray = new TrayIcon { Icon = icon, ToolTipText = "Foxify", Menu = menu, IsVisible = true };
+            _tray = new TrayIcon { Icon = icon, ToolTipText = "Foxify — disconnected", Menu = menu, IsVisible = true };
             _tray.Clicked += (_, _) => ShowWindow();
             TrayIcon.SetIcons(this, new TrayIcons { _tray });
         }
         catch (Exception ex)
         {
-            // No tray: the window must still be closable, so closing exits instead of hiding.
-            StartupIssue ??= null;
             Debug.WriteLine("Tray unavailable: " + ex.Message);
             _tray = null;
         }
+    }
+
+    private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (_exiting) return;
+        if (_tray is null) { ExitApplication(); return; }
+        e.Cancel = true;
+        HideToTray();
     }
 
     public void ShowWindow()
@@ -124,13 +125,13 @@ public partial class App : Application
         _window?.Hide();
         if (_tray is not null)
         {
-            var state = _backend?.State switch
+            _tray.ToolTipText = "Foxify — " + (_backend?.State switch
             {
                 ConnState.Connected => "connected",
                 ConnState.Connecting => "connecting",
+                ConnState.Error => "attention needed",
                 _ => "disconnected"
-            };
-            _tray.ToolTipText = "Foxify — " + state;
+            });
         }
     }
 
@@ -140,12 +141,12 @@ public partial class App : Application
         _exiting = true;
         try { _backend?.Disconnect(); } catch { }
         try { _backend?.Usage.Flush(); } catch { }
+        try { _backend?.Dispose(); } catch { }
         Shutdown();
     }
 
     private void Shutdown()
     {
-        try { _server?.Dispose(); } catch { }
         try { _tray?.Dispose(); } catch { }
         try
         {

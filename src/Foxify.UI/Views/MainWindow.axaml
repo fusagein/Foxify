@@ -1,0 +1,163 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Foxify.UI.ViewModels"
+        xmlns:c="using:Foxify.UI.Controls"
+        xmlns:views="using:Foxify.UI.Views"
+        x:Class="Foxify.UI.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        x:CompileBindings="True"
+        Title="Foxify"
+        Width="1120" Height="812"
+        MinWidth="960" MinHeight="700"
+        WindowStartupLocation="CenterScreen"
+        WindowDecorations="None"
+        TransparencyLevelHint="None"
+        Background="{StaticResource Bg}">
+
+  <Border x:Name="Root" CornerRadius="10" ClipToBounds="True" Background="{StaticResource Bg}"
+          BorderBrush="#2A231E" BorderThickness="1">
+    <Grid RowDefinitions="44,*">
+
+      <!-- ======================= title bar ======================= -->
+      <Grid x:Name="TitleBar" ColumnDefinitions="Auto,*,Auto" Background="#0B0A09"
+            PointerPressed="OnTitleBarPressed">
+        <Border Grid.ColumnSpan="3" Height="1" VerticalAlignment="Bottom" Background="#1A1614" />
+
+        <StackPanel Orientation="Horizontal" Spacing="9" Margin="14,0,0,0" VerticalAlignment="Center">
+          <Border Width="20" Height="20" CornerRadius="6" Background="{StaticResource BrandGradient}">
+            <TextBlock Text="F" FontSize="11" FontWeight="Bold" Foreground="#200E03"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <TextBlock Text="Foxify" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+          <Border Classes="badge" Padding="6,1" Background="#141110" BorderBrush="#241E1A">
+            <TextBlock Text="4.1" FontSize="9" Foreground="{StaticResource Text3}" />
+          </Border>
+          <Border x:Name="TopStateChip" Classes="badge" Padding="7,1" Background="#141110"
+                  BorderBrush="#241E1A" Margin="4,0,0,0">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+              <Ellipse x:Name="TopDot" Width="5" Height="5" VerticalAlignment="Center"
+                       Fill="{StaticResource Text3}" />
+              <TextBlock x:Name="TopState" Text="Disconnected" FontSize="9.5"
+                         Foreground="{StaticResource Text2}" LetterSpacing="0.4" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Stretch">
+          <Button Classes="naked" Padding="12,0" Click="OnMinimise" CornerRadius="0" ToolTip.Tip="Minimise">
+            <c:Icon Data="{x:Static c:Icons.Minus}" Size="16" Thickness="1.6" Foreground="{StaticResource Text2}" />
+          </Button>
+          <Button Classes="naked" Padding="12,0" Click="OnMaximise" CornerRadius="0" ToolTip.Tip="Maximise">
+            <c:Icon Data="{x:Static c:Icons.Square}" Size="13" Thickness="1.4" Foreground="{StaticResource Text2}" />
+          </Button>
+          <Button Classes="naked" Padding="12,0" Click="OnClose" CornerRadius="0" ToolTip.Tip="Close to tray"
+                  Background="Transparent" Name="CloseButton">
+            <c:Icon Data="{x:Static c:Icons.X}" Size="15" Thickness="1.6" Foreground="{StaticResource Text2}" />
+          </Button>
+        </StackPanel>
+      </Grid>
+
+      <!-- ======================= body ======================= -->
+      <Grid Grid.Row="1" ColumnDefinitions="196,*">
+
+        <!-- sidebar -->
+        <Grid RowDefinitions="*,Auto" Background="#0B0A09">
+          <Border Grid.ColumnSpan="2" Width="1" HorizontalAlignment="Right" Background="#171412" />
+
+          <StackPanel Margin="12,14,12,0" Spacing="3">
+            <RadioButton x:Name="NavConnection" Classes="nav" GroupName="nav" IsChecked="True" Click="OnNav" Tag="connection">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <c:Icon Data="{x:Static c:Icons.Power}" Size="16" Thickness="1.8"
+                        Foreground="{StaticResource AccentBright}" />
+                <TextBlock Text="Connection" FontSize="12" VerticalAlignment="Center" />
+              </StackPanel>
+            </RadioButton>
+            <RadioButton Classes="nav" GroupName="nav" Click="OnNav" Tag="locations">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <c:Icon Data="{x:Static c:Icons.World}" Size="16" Thickness="1.8"
+                        Foreground="{StaticResource Text3}" />
+                <TextBlock Text="Locations" FontSize="12" VerticalAlignment="Center" />
+              </StackPanel>
+            </RadioButton>
+            <RadioButton Classes="nav" GroupName="nav" Click="OnNav" Tag="activity">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <c:Icon Data="{x:Static c:Icons.Activity}" Size="16" Thickness="1.8"
+                        Foreground="{StaticResource Text3}" />
+                <TextBlock Text="Activity" FontSize="12" VerticalAlignment="Center" />
+              </StackPanel>
+            </RadioButton>
+            <RadioButton Classes="nav" GroupName="nav" Click="OnNav" Tag="settings">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <c:Icon Data="{x:Static c:Icons.Adjustments}" Size="16" Thickness="1.8"
+                        Foreground="{StaticResource Text3}" />
+                <TextBlock Text="Settings" FontSize="12" VerticalAlignment="Center" />
+              </StackPanel>
+            </RadioButton>
+            <RadioButton Classes="nav" GroupName="nav" Click="OnNav" Tag="account">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <c:Icon Data="{x:Static c:Icons.User}" Size="16" Thickness="1.8"
+                        Foreground="{StaticResource Text3}" />
+                <TextBlock Text="Account" FontSize="12" VerticalAlignment="Center" />
+              </StackPanel>
+            </RadioButton>
+
+            <Border Height="1" Background="#171412" Margin="4,10,4,10" />
+
+            <Border Classes="inset" Padding="11,10" Background="#100E0C" BorderBrush="#1D1916">
+              <StackPanel Spacing="6">
+                <TextBlock Text="QUICK" Classes="caps" FontSize="8.5" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Ellipse x:Name="QuickDot" Width="5" Height="5" Fill="{StaticResource Text3}"
+                           VerticalAlignment="Center" />
+                  <TextBlock x:Name="QuickText" Text="Idle" FontSize="10.5" Foreground="{StaticResource Text2}" />
+                </StackPanel>
+                <Button x:Name="QuickButton" Classes="ghost" Padding="9,5" Click="OnQuickToggle">
+                  <TextBlock x:Name="QuickLabel" Text="Connect" FontSize="10.5"
+                             Foreground="{StaticResource Text2}" HorizontalAlignment="Center" />
+                </Button>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <StackPanel Grid.Row="1" Margin="12,0,12,12" Spacing="6">
+            <Border Height="1" Background="#171412" Margin="0,0,0,8" />
+            <Button Classes="naked" Padding="8,7" HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Left" Click="OnOpenGitHub">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <c:Icon Data="{x:Static c:Icons.Code}" Size="14" Foreground="{StaticResource Text3}" />
+                <TextBlock Text="Source" FontSize="11" Foreground="{StaticResource Text3}" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </Grid>
+
+        <!-- pages -->
+        <Grid Grid.Column="1">
+          <Grid RowDefinitions="Auto,*">
+            <Grid ColumnDefinitions="*,Auto" Margin="26,18,26,0">
+              <StackPanel Spacing="2">
+                <TextBlock Text="{Binding PageTitle}" Classes="pageTitle" />
+                <TextBlock Text="{Binding PageSubtitle}" Classes="dim" FontSize="11" />
+              </StackPanel>
+              <Border Grid.Column="1" Classes="badge" VerticalAlignment="Center" Padding="10,4"
+                      Background="#12100E" BorderBrush="#221D19">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <c:Icon Data="{x:Static c:Icons.Server}" Size="12" Foreground="{StaticResource Text3}" />
+                  <TextBlock Text="{Binding ServerChip}" FontSize="10" Foreground="{StaticResource Text2}" />
+                </StackPanel>
+              </Border>
+            </Grid>
+
+            <Grid Grid.Row="1">
+              <views:ConnectionView x:Name="PageConnection" />
+              <views:LocationsView x:Name="PageLocations" IsVisible="False" />
+              <views:ActivityView x:Name="PageActivity" IsVisible="False" />
+              <views:SettingsView x:Name="PageSettings" IsVisible="False" />
+              <views:AccountView x:Name="PageAccount" IsVisible="False" />
+            </Grid>
+          </Grid>
+        </Grid>
+      </Grid>
+    </Grid>
+  </Border>
+</Window>

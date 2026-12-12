@@ -27,26 +27,29 @@ contribute is a focused pull request.
 
 ## Interface changes
 
-The interface lives in `ui/src` and is plain HTML/CSS/JS — no framework, no build step.
-Open `ui/src/index.html` in a browser to work on it: when the desktop bridge is missing, the
-page falls back to an offline mock host so you can click through every screen.
+The interface lives in `src/Foxify.UI` and is native Avalonia: XAML views (`Views/`), the theme
+(`Theme/Tokens.axaml`, `Theme/Controls.axaml`), custom-drawn controls (`Controls/`) and the
+view-model that wraps the engine (`ViewModels/MainViewModel.cs`). No HTML, no WebView, no bridge.
 
 Design rules the project holds itself to:
 
 - **One accent.** Dark orange only, on near-black surfaces. No second brand colour.
-- **Motion is feedback, not decoration.** Transform/opacity only, 120–320 ms, eased.
-  Everything respects `prefers-reduced-motion`.
-- **No fake state.** If a capability is not implemented, the UI says so instead of showing a
-  green toggle. This is why *Kill switch* reads “Not implemented”.
-- **Tabler Icons** for iconography, **Inter** for type.
+- **Dark only.** There is no light theme and no plan for one.
+- **Motion is feedback, not decoration.** Short, eased, and only where it explains a state change
+  (press ripple, connecting halo, hover).
+- **No fake state.** If a capability is unavailable — the kill switch without elevation, the tunnel
+  without a signed-in account — the UI says so and the engine logs why, instead of showing a green
+  toggle.
+- **Tabler Icons** geometry for iconography, **Inter** for type.
 
-After changing the interface, regenerate the snapshots used in the README:
+Because `Foxify.UI` targets plain `net10.0`, you can render the real screens on any OS:
 
 ```bash
-npm install --no-save playwright@1.49.1
-npx playwright install chromium
-node ui/tools/screenshot.mjs
+dotnet run --project tools/Foxify.Showcase -c Release -- docs/screenshots
 ```
+
+That writes `docs/screenshots/01-connection.png` … `06-connecting.png`; CI runs the same command and
+fails if a screen throws.
 
 ## Engine changes
 

@@ -1,0 +1,266 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Foxify.UI.ViewModels"
+             xmlns:c="using:Foxify.UI.Controls"
+             x:Class="Foxify.UI.Views.SettingsView"
+             x:DataType="vm:MainViewModel"
+             x:CompileBindings="True">
+
+  <Grid RowDefinitions="*,Auto" Margin="26,16,26,18">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel Spacing="14">
+
+        <!-- ============ network protection ============ -->
+        <Border Classes="card" Padding="18,16">
+          <StackPanel Spacing="4">
+            <Grid ColumnDefinitions="Auto,*">
+              <c:Icon Data="{x:Static c:Icons.ShieldLock}" Size="16" Foreground="{StaticResource AccentBright}"
+                      VerticalAlignment="Center" />
+              <StackPanel Grid.Column="1" Margin="10,0,0,0" Spacing="1">
+                <TextBlock Text="Network protection" Classes="section" />
+                <TextBlock Text="Behaviour that keeps traffic from escaping while the tunnel is down."
+                           Classes="dim" FontSize="11" />
+              </StackPanel>
+            </Grid>
+
+            <Border Height="1" Background="{StaticResource LineSoft}" Margin="0,10,0,4" />
+
+            <Grid ColumnDefinitions="*,Auto" Margin="0,6">
+              <StackPanel Spacing="2" HorizontalAlignment="Left">
+                <TextBlock Text="Kill switch" FontSize="12.5" />
+                <TextBlock Text="Windows Firewall blocks every route except the local proxy and LAN. Needs administrator rights."
+                           Classes="dim" FontSize="10.5" TextWrapping="Wrap" MaxWidth="430"
+                           TextAlignment="Left" HorizontalAlignment="Left" />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" x:Name="KillSwitchToggle" IsChecked="{Binding SettingsDraft.KillSwitch, Mode=TwoWay}"
+                            OnContent="" OffContent="" VerticalAlignment="Center" />
+            </Grid>
+
+            <Grid ColumnDefinitions="*,Auto" Margin="0,6">
+              <StackPanel Spacing="2" HorizontalAlignment="Left">
+                <TextBlock Text="Automatically reconnect" FontSize="12.5" />
+                <TextBlock Text="Re-dial when the core stops or the network changes, with backoff up to 30 seconds."
+                           Classes="dim" FontSize="10.5" TextWrapping="Wrap" MaxWidth="430"
+                           TextAlignment="Left" HorizontalAlignment="Left" />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding SettingsDraft.AutoReconnect, Mode=TwoWay}"
+                            OnContent="" OffContent="" VerticalAlignment="Center" />
+            </Grid>
+
+            <Border x:Name="ElevationNotice" Classes="inset" Padding="11,9" Margin="0,8,0,0"
+                    Background="#1C1308" BorderBrush="#4A2E12" IsVisible="False">
+              <Grid ColumnDefinitions="Auto,*">
+                <c:Icon Data="{x:Static c:Icons.AlertTriangle}" Size="14" Foreground="{StaticResource Warn}"
+                        VerticalAlignment="Top" Margin="0,1,0,0" />
+                <TextBlock Grid.Column="1" Margin="8,0,0,0" FontSize="10.5" Foreground="#E8C89B"
+                           TextWrapping="Wrap"
+                           Text="Foxify is not elevated, so the kill switch cannot be armed. Restart Foxify as administrator." />
+              </Grid>
+            </Border>
+          </StackPanel>
+        </Border>
+
+        <!-- ============ connection ============ -->
+        <Border Classes="card" Padding="18,16">
+          <StackPanel Spacing="4">
+            <Grid ColumnDefinitions="Auto,*">
+              <c:Icon Data="{x:Static c:Icons.Plug}" Size="16" Foreground="{StaticResource AccentBright}"
+                      VerticalAlignment="Center" />
+              <StackPanel Grid.Column="1" Margin="10,0,0,0" Spacing="1">
+                <TextBlock Text="Connection" Classes="section" />
+                <TextBlock Text="How the local proxy exposes the tunnel to Windows." Classes="dim" FontSize="11" />
+              </StackPanel>
+            </Grid>
+
+            <Border Height="1" Background="{StaticResource LineSoft}" Margin="0,10,0,4" />
+
+            <Grid ColumnDefinitions="*,Auto" Margin="0,4">
+              <StackPanel Spacing="2" HorizontalAlignment="Left">
+                <TextBlock Text="System proxy" FontSize="12.5" />
+                <TextBlock Text="Point WinINET at the local proxy while connected and restore it on exit."
+                           Classes="dim" FontSize="10.5" />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding SettingsDraft.SetSystemProxy, Mode=TwoWay}"
+                            OnContent="" OffContent="" VerticalAlignment="Center" />
+            </Grid>
+
+            <Grid ColumnDefinitions="*,Auto" Margin="0,4">
+              <StackPanel Spacing="2" HorizontalAlignment="Left">
+                <TextBlock Text="Route through TUN" FontSize="12.5" />
+                <TextBlock Text="Send every application through the tunnel adapter instead of the proxy setting."
+                           Classes="dim" FontSize="10.5" />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding SettingsDraft.TunEnabled, Mode=TwoWay}"
+                            OnContent="" OffContent="" VerticalAlignment="Center" />
+            </Grid>
+
+            <Grid ColumnDefinitions="*,Auto" Margin="0,4">
+              <StackPanel Spacing="2" HorizontalAlignment="Left">
+                <TextBlock Text="Connect on launch" FontSize="12.5" />
+                <TextBlock Text="Start the tunnel as soon as Foxify opens." Classes="dim" FontSize="10.5" />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding SettingsDraft.ConnectOnLaunch, Mode=TwoWay}"
+                            OnContent="" OffContent="" VerticalAlignment="Center" />
+            </Grid>
+
+            <Grid ColumnDefinitions="*,160" Margin="0,10,0,0">
+              <StackPanel Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="Local proxy port" FontSize="12.5" />
+                <TextBlock Text="Port the HTTP/SOCKS proxy listens on." Classes="dim" FontSize="10.5" />
+              </StackPanel>
+              <TextBox Grid.Column="1" Text="{Binding SettingsDraft.MixedPort, Mode=TwoWay}"
+                       HorizontalContentAlignment="Right" />
+            </Grid>
+
+            <Grid ColumnDefinitions="*,160" Margin="0,10,0,0">
+              <StackPanel Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="DNS provider" FontSize="12.5" />
+                <TextBlock Text="Resolver used for lookups inside the tunnel." Classes="dim" FontSize="10.5" />
+              </StackPanel>
+              <ComboBox Grid.Column="1" x:Name="DnsBox" SelectedIndex="0" HorizontalAlignment="Stretch"
+                        SelectionChanged="OnDnsChanged">
+                <ComboBoxItem Content="System" Tag="system" />
+                <ComboBoxItem Content="Google DoH" Tag="google" />
+                <ComboBoxItem Content="Cloudflare DoH" Tag="cloudflare" />
+                <ComboBoxItem Content="NextDNS" Tag="nextdns" />
+                <ComboBoxItem Content="Custom DoH" Tag="custom" />
+              </ComboBox>
+            </Grid>
+
+            <Grid ColumnDefinitions="*,160" Margin="0,10,0,0">
+              <StackPanel Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="MTU" FontSize="12.5" />
+                <TextBlock Text="Lower it when large packets stall." Classes="dim" FontSize="10.5" />
+              </StackPanel>
+              <TextBox Grid.Column="1" Text="{Binding SettingsDraft.Mtu, Mode=TwoWay}"
+                       HorizontalContentAlignment="Right" />
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <!-- ============ reliability ============ -->
+        <Border Classes="card" Padding="18,16">
+          <StackPanel Spacing="4">
+            <Grid ColumnDefinitions="Auto,*">
+              <c:Icon Data="{x:Static c:Icons.Bolt}" Size="16" Foreground="{StaticResource AccentBright}"
+                      VerticalAlignment="Center" />
+              <StackPanel Grid.Column="1" Margin="10,0,0,0" Spacing="1">
+                <TextBlock Text="Reliability" Classes="section" />
+                <TextBlock Text="Workarounds for restrictive or unstable networks." Classes="dim" FontSize="11" />
+              </StackPanel>
+            </Grid>
+
+            <Border Height="1" Background="{StaticResource LineSoft}" Margin="0,10,0,4" />
+
+            <Grid ColumnDefinitions="*,Auto" Margin="0,4">
+              <StackPanel Spacing="2" HorizontalAlignment="Left">
+                <TextBlock Text="Fragmentation for DPI" FontSize="12.5" />
+                <TextBlock Text="Split the TLS ClientHello when an ISP inspects handshakes."
+                           Classes="dim" FontSize="10.5" />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding SettingsDraft.FragmentOnDpi, Mode=TwoWay}"
+                            OnContent="" OffContent="" VerticalAlignment="Center" />
+            </Grid>
+
+            <Grid ColumnDefinitions="*,Auto" Margin="0,4">
+              <StackPanel Spacing="2" HorizontalAlignment="Left">
+                <TextBlock Text="Try alternate edges" FontSize="12.5" />
+                <TextBlock Text="Rotate through other servers when the first one is blocked."
+                           Classes="dim" FontSize="10.5" />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding SettingsDraft.TryAlternateEdges, Mode=TwoWay}"
+                            OnContent="" OffContent="" VerticalAlignment="Center" />
+            </Grid>
+
+            <Grid ColumnDefinitions="*,Auto" Margin="0,4">
+              <StackPanel Spacing="2" HorizontalAlignment="Left">
+                <TextBlock Text="Block QUIC 443" FontSize="12.5" />
+                <TextBlock Text="Compatibility experiment for networks that punish UDP."
+                           Classes="dim" FontSize="10.5" />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding SettingsDraft.BlockQuic443, Mode=TwoWay}"
+                            OnContent="" OffContent="" VerticalAlignment="Center" />
+            </Grid>
+
+            <Grid ColumnDefinitions="*,Auto" Margin="0,4">
+              <StackPanel Spacing="2" HorizontalAlignment="Left">
+                <TextBlock Text="Bypass local network" FontSize="12.5" />
+                <TextBlock Text="Keep printers, NAS and LAN devices reachable while connected."
+                           Classes="dim" FontSize="10.5" />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding SettingsDraft.BypassLocalNetwork, Mode=TwoWay}"
+                            OnContent="" OffContent="" VerticalAlignment="Center" />
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <!-- ============ maintenance ============ -->
+        <Border Classes="card" Padding="18,16">
+          <StackPanel Spacing="4">
+            <Grid ColumnDefinitions="Auto,*">
+              <c:Icon Data="{x:Static c:Icons.Refresh}" Size="16" Foreground="{StaticResource AccentBright}"
+                      VerticalAlignment="Center" />
+              <StackPanel Grid.Column="1" Margin="10,0,0,0" Spacing="1">
+                <TextBlock Text="Maintenance" Classes="section" />
+                <TextBlock Text="Manual recovery and diagnostics." Classes="dim" FontSize="11" />
+              </StackPanel>
+            </Grid>
+
+            <Border Height="1" Background="{StaticResource LineSoft}" Margin="0,10,0,4" />
+
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6">
+              <Button Classes="ghost" Click="OnRepair">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                  <c:Icon Data="{x:Static c:Icons.Refresh}" Size="13" Foreground="{StaticResource Text2}" />
+                  <TextBlock Text="Repair network settings" FontSize="11.5" Foreground="{StaticResource Text2}" />
+                </StackPanel>
+              </Button>
+              <Button Classes="ghost" Click="OnDiagnostics">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                  <c:Icon Data="{x:Static c:Icons.Activity}" Size="13" Foreground="{StaticResource Text2}" />
+                  <TextBlock Text="Run diagnostics" FontSize="11.5" Foreground="{StaticResource Text2}" />
+                </StackPanel>
+              </Button>
+              <Button Classes="ghost" Click="OnOpenDataFolder">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                  <c:Icon Data="{x:Static c:Icons.ListDetails}" Size="13" Foreground="{StaticResource Text2}" />
+                  <TextBlock Text="Open data folder" FontSize="11.5" Foreground="{StaticResource Text2}" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+
+            <TextBlock Text="{Binding Engine.Store.DataDir, StringFormat='Data: {0}'}" Classes="mono"
+                       FontSize="10" Foreground="{StaticResource Text3}" Margin="0,4,0,0" />
+          </StackPanel>
+        </Border>
+
+        <Border Classes="inset" Padding="14,12">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2" HorizontalAlignment="Left">
+              <TextBlock Text="Foxify 4.1.0 · MIT licence" FontSize="11" Foreground="{StaticResource Text2}" />
+              <TextBlock Text="Engine: sing-box · Interface: native Avalonia" FontSize="10"
+                         Foreground="{StaticResource Text3}" />
+            </StackPanel>
+            <TextBlock Grid.Column="1" Text="github.com/fusagein/Foxify" Classes="mono" FontSize="10"
+                       VerticalAlignment="Center" Foreground="{StaticResource Text3}" />
+          </Grid>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+
+    <Border Grid.Row="1" Classes="cardFlat" Margin="0,14,0,0" Padding="14,10"
+            Background="#12100E" IsVisible="{Binding SettingsDirty}">
+      <Grid ColumnDefinitions="*,Auto,Auto">
+        <TextBlock Text="You have unsaved changes." FontSize="11.5" VerticalAlignment="Center"
+                   Foreground="{StaticResource Text2}" />
+        <Button Grid.Column="1" Classes="ghost" Margin="0,0,8,0" Padding="12,7" Click="OnReset">
+          <TextBlock Text="Reset" FontSize="11.5" Foreground="{StaticResource Text2}" />
+        </Button>
+        <Button Grid.Column="2" Classes="primary" Padding="16,7" Click="OnSave">
+          <TextBlock Text="Save changes" FontSize="11.5" FontWeight="SemiBold"
+                     Foreground="{StaticResource AccentInk}" />
+        </Button>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

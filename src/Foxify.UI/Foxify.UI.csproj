@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The whole interface lives here: XAML views, theme tokens, custom controls and the
+    view-model that talks to Foxify.Engine. It targets plain net10.0 so the exact same
+    UI can be rendered headlessly on any OS (CI snapshots) and hosted by the Windows
+    shell in Foxify.App. No HTML, no WebView, no platform-specific code.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Foxify.UI</RootNamespace>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets/**" />
+    <AvaloniaResource Include="Theme/**" />
+    <!-- Avalonia already globs *.axaml as AvaloniaXaml; adding it again duplicates the
+         x:Class registration. Only resources need an explicit include here. -->
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Foxify.Engine\Foxify.Engine.csproj" />
+  </ItemGroup>
+</Project>

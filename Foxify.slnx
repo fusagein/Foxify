@@ -2,8 +2,12 @@
   <Folder Name="/src/">
     <Project Path="src/Foxify.App/Foxify.App.csproj" />
     <Project Path="src/Foxify.Engine/Foxify.Engine.csproj" />
+    <Project Path="src/Foxify.UI/Foxify.UI.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Foxify.Tests/Foxify.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Foxify.Showcase/Foxify.Showcase.csproj" />
   </Folder>
 </Solution>

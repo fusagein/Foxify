@@ -30,6 +30,16 @@ public sealed class ServerDirectory
     }
 
     public IReadOnlyList<VpnCountry> Countries { get { lock (_gate) return _countries; } }
+
+    /// <summary>
+    /// Fills the directory with the bundled sample set. Only the offline showcase renderer
+    /// calls this; the shipping client always uses the cached or freshly downloaded
+    /// Mozilla directory, so no invented location is ever shown to a user.
+    /// </summary>
+    public void SeedDemoDirectory()
+    {
+        lock (_gate) { if (_countries.Count == 0) _countries = DemoCountries(); }
+    }
     public string LastError { get; private set; } = "";
 
     public async Task<bool> RefreshAsync(string userAgent)

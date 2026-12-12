@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 namespace Foxify.Engine;
 
 /// <summary>Process-wide backend: settings, account, Guardian, server list, tunnel.</summary>
-public sealed class AppBackend
+public sealed class AppBackend : IDisposable
 {
     /// <summary>Resolves embedded runtime assets (core/sing-box.exe, core/wintun.dll).</summary>
     public static Func<string, Stream?>? AssetResolver { get; set; }
@@ -48,6 +48,15 @@ public sealed class AppBackend
     private long _previewSeconds;
     private readonly Random _rnd = new();
     private long _lastGatewayHintTicks;
+    private readonly ConnectivityMonitor _network;
+    private int _autoReconnectAttempts;
+    private int _userRequested;          // 1 while the user wants to stay connected
+    private int _repairing;
+    public DateTimeOffset? ConnectedSince { get; private set; }
+    public bool KillSwitchActive { get; private set; }
+    public string KillSwitchError { get; private set; } = "";
+    public bool NetworkUp { get; private set; } = true;
+    public int AutoReconnectAttempt { get; private set; }
 
     public AppBackend()
     {
@@ -55,7 +64,7 @@ public sealed class AppBackend
         Usage = new UsageTracker(Store.DataDir);
         Fxa = new FirefoxAccounts(Store);
         Guardian = new Guardian(Fxa);
-        Directory = new ServerDirectory(Store.DataDir, allowDemo: IsPreview);
+        Directory = new ServerDirectory(Store.DataDir);
         Core = new CoreSupervisor(Store.DataDir, n => AssetResolver?.Invoke(n));
         if (OperatingSystem.IsWindows())
         {
@@ -74,6 +83,20 @@ public sealed class AppBackend
             }
         };
         Core.Traffic += t => { if (!IsPreview) Usage.Observe(t.TotalUpload, t.TotalDownload); Traffic = t; Changed?.Invoke(); };
+        _network = new ConnectivityMonitor(message => AddLog("info", message));
+        _network.WentOffline += OnNetworkLost;
+        _network.CameOnline += OnNetworkBack;
+        _network.NetworkChanged += _signature =>
+        {
+            Changed?.Invoke();
+            // A different network usually needs a fresh proxy lease; re-dial quietly.
+            if (State == ConnState.Connected && Store.Settings.AutoReconnect) _ = Task.Run(() => ReconnectAsync("The network changed."));
+        };
+        if (OperatingSystem.IsWindows() && KillSwitch.WasActiveOnLastRun)
+        {
+            KillSwitch.Restore();
+            AddLog("warn", "Removed kill-switch firewall rules left over from a previous session.");
+        }
         Core.Exited += reason =>
         {
             if (Volatile.Read(ref _startingEdges) == Volatile.Read(ref _generation) && Volatile.Read(ref _startingEdges) != 0)
@@ -90,6 +113,10 @@ public sealed class AppBackend
                 LastError = reason;
                 State = ConnState.Error;
                 AddLog("error", reason);
+                if (Store.Settings.AutoReconnect && Volatile.Read(ref _userRequested) == 1)
+                    _ = Task.Run(() => ReconnectAsync(reason));
+                else
+                    DisableKillSwitch("the tunnel stopped");
                 Changed?.Invoke();
             }
         };
@@ -160,6 +187,8 @@ public sealed class AppBackend
         if (State == ConnState.Error) Disconnect();
         if (Store.Auth.AccessToken.Length == 0 && !IsPreview)
         { Notice = "Sign in to your Firefox Account to connect."; Changed?.Invoke(); return; }
+        Interlocked.Exchange(ref _userRequested, 1);
+        Volatile.Write(ref _autoReconnectAttempts, 0);
         if (!IsPreview) Usage.StartSession();
         var generation = Interlocked.Increment(ref _generation);
         State = ConnState.Connecting; Notice = ""; LastError = ""; Changed?.Invoke();
@@ -210,7 +239,9 @@ public sealed class AppBackend
                 if (activeSettings.SetSystemProxy) _proxyLease!.Acquire(activeSettings.MixedPort);
                 CheckCancelled();
             }
-            Current = cand; State = ConnState.Connected;
+            Current = cand; State = ConnState.Connected; ConnectedSince = DateTimeOffset.UtcNow;
+            Volatile.Write(ref _autoReconnectAttempts, 0); AutoReconnectAttempt = 0;
+            if (Store.Settings.KillSwitch && !IsPreview) EnableKillSwitch(activeSettings!);
             AddLog(IsPreview ? "info" : "success", IsPreview ? "Preview connection only — no proxy request was verified" : $"Proxy request verified via {cand.CountryName} · {cand.CityName}");
             if (IsPreview) StartPreviewTraffic();
             else StartPassRenewal(livePass!, cand, activeSettings!, generation);
@@ -359,18 +390,154 @@ public sealed class AppBackend
 
     public void Disconnect()
     {
+        Interlocked.Exchange(ref _userRequested, 0);
         CancelConnection();
         _previewTimer?.Dispose();
         _previewTimer = null;
         Core.Stop();
         if (!IsPreview) Usage.Flush();
         if (!IsPreview && OperatingSystem.IsWindows()) { try { _proxyLease?.Restore(); } catch (Exception ex) { AddLog("error", "Proxy restore failed: " + ex.Message); } }
+        DisableKillSwitch("disconnected");
         State = ConnState.Disconnected;
         Current = null;
+        ConnectedSince = null;
         Traffic = new TrafficSnapshot();
         Notice = ""; LastError = ""; ExitIp = "";
         AddLog("disconnect", "Disconnected");
         Changed?.Invoke();
+    }
+
+
+    // ---------------------------------------------------------------- network watch
+
+    private void OnNetworkLost()
+    {
+        NetworkUp = false;
+        Changed?.Invoke();
+        if (State != ConnState.Connected) return;
+        AddLog("warn", Store.Settings.KillSwitch
+            ? "Offline. The kill switch keeps blocking traffic while Foxify waits for the network."
+            : "Offline. The tunnel can no longer reach the edge.");
+    }
+
+    private void OnNetworkBack()
+    {
+        NetworkUp = true;
+        Changed?.Invoke();
+        if (Volatile.Read(ref _userRequested) == 1 && Store.Settings.AutoReconnect
+            && State is ConnState.Connected or ConnState.Error)
+            _ = Task.Run(() => ReconnectAsync("The network is back."));
+    }
+
+    /// <summary>Tears the tunnel down and dials again, keeping the kill switch installed meanwhile.</summary>
+    public async Task ReconnectAsync(string reason, bool userInitiated = false)
+    {
+        if (IsPreview) return;
+        if (userInitiated) Interlocked.Exchange(ref _userRequested, 1);
+        if (Volatile.Read(ref _userRequested) != 1) return;
+
+        var attempt = Interlocked.Increment(ref _autoReconnectAttempts);
+        AutoReconnectAttempt = attempt;
+        var delay = TimeSpan.FromSeconds(Math.Min(30, Math.Pow(2, Math.Min(4, attempt - 1))));
+        AddLog("warn", $"Reconnecting in {delay.TotalSeconds:0}s ({reason}) attempt {attempt}.");
+        State = ConnState.Connecting;
+        Notice = "Reconnecting…";
+        Changed?.Invoke();
+
+        try { await Task.Delay(delay).ConfigureAwait(false); }
+        catch { }
+
+        if (Volatile.Read(ref _userRequested) != 1) return;
+
+        // Never drop the kill switch during this window: keeping it installed is the
+        // whole point of reconnecting silently.
+        CancelConnection();
+        await _connectGate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            Core.Stop();
+            try { _proxyLease?.Restore(); } catch { }
+        }
+        finally { _connectGate.Release(); }
+
+        if (Volatile.Read(ref _userRequested) != 1) return;
+        await ConnectAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>Single entry point for the tray menu and tray double-click.</summary>
+    public async Task ToggleFromTrayAsync()
+    {
+        if (State is ConnState.Connected or ConnState.Connecting) await DisconnectSafelyAsync().ConfigureAwait(false);
+        else if (State == ConnState.Error) await ReconnectAsync("manual retry", userInitiated: true).ConfigureAwait(false);
+        else await ConnectAsync().ConfigureAwait(false);
+    }
+
+    // ---------------------------------------------------------------- kill switch
+
+    private void EnableKillSwitch(Settings settings)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        if (!KillSwitch.IsElevated)
+        {
+            KillSwitchError = "The kill switch needs administrator rights. Restart Foxify as administrator.";
+            KillSwitchActive = false;
+            AddLog("warn", KillSwitchError);
+            Changed?.Invoke();
+            return;
+        }
+        var error = KillSwitch.Enable(settings.MixedPort, settings.BypassLocalNetwork);
+        KillSwitchActive = error is null;
+        KillSwitchError = error ?? "";
+        if (error is null)
+            AddLog("success", "Kill switch armed: only the local proxy, DHCP and LAN can leave this device.");
+        else
+            AddLog("error", "Kill switch could not be armed: " + error);
+        Changed?.Invoke();
+    }
+
+    private void DisableKillSwitch(string why)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var was = KillSwitchActive || KillSwitch.IsActive;
+        KillSwitch.Remove();
+        KillSwitchActive = false;
+        KillSwitchError = "";
+        if (was) AddLog("info", "Kill switch released (" + why + ").");
+    }
+
+    /// <summary>Removes firewall rules and restores the previous system proxy.</summary>
+    public void RepairNetwork()
+    {
+        if (Interlocked.Exchange(ref _repairing, 1) == 1) return;
+        try
+        {
+            AddLog("info", "Repairing network settings…");
+            DisableKillSwitch("manual repair");
+            try { _proxyLease?.Restore(); } catch (Exception ex) { AddLog("error", "Proxy restore failed: " + ex.Message); }
+            SystemProxy.Clear();
+            if (OperatingSystem.IsWindows())
+            {
+                // Reset the WinHTTP proxy too; some apps only read that one.
+                try
+                {
+                    var psi = new System.Diagnostics.ProcessStartInfo("netsh", "winhttp reset proxy")
+                    { UseShellExecute = false, CreateNoWindow = true };
+                    using var process = System.Diagnostics.Process.Start(psi);
+                    process?.WaitForExit(5000);
+                }
+                catch { }
+            }
+            AddLog("success", "Network settings are back to the Windows default.");
+            Changed?.Invoke();
+        }
+        finally { Interlocked.Exchange(ref _repairing, 0); }
+    }
+
+    public void Dispose()
+    {
+        try { _network.Dispose(); } catch { }
+        DisableKillSwitch("exit");
+        try { _previewTimer?.Dispose(); } catch { }
     }
 
     public async Task<string?> SignInAsync(string email, string password)
@@ -447,6 +614,8 @@ public sealed class AppBackend
         AddLog("info", "Exit IP: " + ExitIp);
         Changed?.Invoke();
     }
+
+    public bool IsElevated => KillSwitch.IsElevated;
 
     public async Task RunDiagnosticsAsync()
     {

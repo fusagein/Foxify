@@ -1,0 +1,138 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Foxify.UI.ViewModels"
+             xmlns:c="using:Foxify.UI.Controls"
+             x:Class="Foxify.UI.Views.AccountView"
+             x:DataType="vm:MainViewModel"
+             x:CompileBindings="True">
+
+  <Grid RowDefinitions="*,Auto" Margin="26,20,26,20">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel Spacing="14" MaxWidth="720" HorizontalAlignment="Left">
+
+        <!-- ============ signed in ============ -->
+        <Border x:Name="SignedPanel" Classes="card" Padding="20,18" IsVisible="False">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <Border Width="54" Height="54" CornerRadius="27" Background="{StaticResource AccentTint}"
+                    BorderBrush="{StaticResource AccentDeep}" BorderThickness="1">
+              <TextBlock x:Name="Initial" Text="F" FontSize="22" FontWeight="SemiBold"
+                         Foreground="{StaticResource AccentSoft}"
+                         HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <StackPanel Grid.Column="1" Margin="14,0,0,0" Spacing="3" VerticalAlignment="Center">
+              <TextBlock x:Name="EmailText" FontSize="15" FontWeight="SemiBold" />
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <Border Classes="badge" Padding="8,2" Background="{StaticResource OkDim}" BorderBrush="#1F5A46">
+                  <TextBlock x:Name="PlanText" Text="Plan" FontSize="10" Foreground="{StaticResource Ok}" />
+                </Border>
+                <TextBlock Text="Firefox Account" Classes="dim" FontSize="10.5" VerticalAlignment="Center" />
+              </StackPanel>
+            </StackPanel>
+            <Button Grid.Column="2" Classes="ghost" Click="OnSignOut" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <c:Icon Data="{x:Static c:Icons.Logout}" Size="13" Foreground="{StaticResource Text2}" />
+                <TextBlock Text="Sign out" FontSize="11.5" Foreground="{StaticResource Text2}" />
+              </StackPanel>
+            </Button>
+          </Grid>
+        </Border>
+
+        <!-- ============ sign in ============ -->
+        <Border x:Name="SignInPanel" Classes="card" Padding="22,20">
+          <StackPanel Spacing="14">
+            <StackPanel Spacing="4">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <c:Icon Data="{x:Static c:Icons.BrandFirefox}" Size="18"
+                        Foreground="{StaticResource AccentBright}" />
+                <TextBlock Text="Sign in with your Firefox Account" FontSize="15" FontWeight="SemiBold" />
+              </StackPanel>
+              <TextBlock Text="Foxify uses your Firefox Account to fetch proxy credentials for the network. The password never leaves this machine unencrypted — it is sent straight to Mozilla over TLS."
+                         Classes="dim" FontSize="11" TextWrapping="Wrap" MaxWidth="560" />
+            </StackPanel>
+
+            <StackPanel Spacing="7">
+              <TextBlock Text="E-mail" Classes="caps" FontSize="9.5" />
+              <TextBox x:Name="EmailBox" PlaceholderText="you@example.com" />
+            </StackPanel>
+
+            <StackPanel Spacing="7">
+              <TextBlock Text="Password" Classes="caps" FontSize="9.5" />
+              <TextBox x:Name="PasswordBox" PasswordChar="•" PlaceholderText="Firefox Account password" />
+            </StackPanel>
+
+            <Border x:Name="CodePanel" Classes="inset" Padding="12,10" IsVisible="False"
+                    Background="#1C1308" BorderBrush="#4A2E12">
+              <StackPanel Spacing="8">
+                <TextBlock x:Name="CodeHint" Text="Enter the confirmation code Mozilla sent you."
+                           FontSize="11" Foreground="#E8C89B" TextWrapping="Wrap" />
+                <TextBox x:Name="CodeBox" PlaceholderText="000000" MaxLength="8" />
+              </StackPanel>
+            </Border>
+
+            <Border x:Name="ErrorPanel" Classes="inset" Padding="11,9" IsVisible="False"
+                    Background="{StaticResource ErrDim}" BorderBrush="#5C221E">
+              <Grid ColumnDefinitions="Auto,*">
+                <c:Icon Data="{x:Static c:Icons.AlertTriangle}" Size="14" Foreground="#F87171"
+                        VerticalAlignment="Top" Margin="0,1,0,0" />
+                <TextBlock x:Name="ErrorText" Grid.Column="1" Margin="8,0,0,0" FontSize="11"
+                           Foreground="#FFB4A5" TextWrapping="Wrap" />
+              </Grid>
+            </Border>
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button x:Name="SignInButton" Classes="primary" Padding="20,10" Click="OnSignIn">
+                <TextBlock x:Name="SignInLabel" Text="Sign in" FontSize="12" FontWeight="SemiBold"
+                           Foreground="{StaticResource AccentInk}" />
+              </Button>
+              <Button x:Name="VerifyButton" Classes="primary" Padding="20,10" Click="OnVerify" IsVisible="False">
+                <TextBlock Text="Verify code" FontSize="12" FontWeight="SemiBold"
+                           Foreground="{StaticResource AccentInk}" />
+              </Button>
+              <Button Classes="ghost" Padding="16,10" Click="OnCreateAccount">
+                <TextBlock Text="Create an account" FontSize="11.5" Foreground="{StaticResource Text2}" />
+              </Button>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- ============ what the tunnel does ============ -->
+        <Border Classes="card" Padding="18,16">
+          <StackPanel Spacing="10">
+            <TextBlock Text="UNDER THE HOOD" Classes="caps" FontSize="9.5" />
+            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto">
+              <StackPanel Spacing="2" Margin="0,0,16,10">
+                <TextBlock Text="Credentials" FontSize="11.5" FontWeight="SemiBold" />
+                <TextBlock Text="A short-lived proxy pass is fetched from the Firefox VPN API every 25 minutes."
+                           Classes="dim" FontSize="10.5" TextWrapping="Wrap" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="2" Margin="0,0,0,10">
+                <TextBlock Text="Edge selection" FontSize="11.5" FontWeight="SemiBold" />
+                <TextBlock Text="The client picks the lowest-latency server from the published directory."
+                           Classes="dim" FontSize="10.5" TextWrapping="Wrap" />
+              </StackPanel>
+              <StackPanel Grid.Row="1" Spacing="2" Margin="0,0,16,10">
+                <TextBlock Text="Transport" FontSize="11.5" FontWeight="SemiBold" />
+                <TextBlock Text="sing-box terminates the tunnel; Windows reaches it through a local proxy or TUN."
+                           Classes="dim" FontSize="10.5" TextWrapping="Wrap" />
+              </StackPanel>
+              <StackPanel Grid.Row="1" Grid.Column="1" Spacing="2" Margin="0,0,0,10">
+                <TextBlock Text="Cleanup" FontSize="11.5" FontWeight="SemiBold" />
+                <TextBlock Text="Proxy settings, firewall rules and child processes are restored on exit and on repair."
+                           Classes="dim" FontSize="10.5" TextWrapping="Wrap" />
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+
+    <Border Grid.Row="1" Classes="inset" Padding="13,10" Margin="0,14,0,0">
+      <StackPanel Orientation="Horizontal" Spacing="9">
+        <c:Icon Data="{x:Static c:Icons.InfoCircle}" Size="14" Foreground="{StaticResource Text3}" />
+        <TextBlock Text="Signed-in sessions are stored locally in %APPDATA%\Foxify. Signing out deletes the stored tokens."
+                   FontSize="10.5" Foreground="{StaticResource Text3}" VerticalAlignment="Center"
+                   TextWrapping="Wrap" />
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>

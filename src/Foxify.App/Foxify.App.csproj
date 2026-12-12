@@ -7,9 +7,9 @@
     <AssemblyName>Foxify</AssemblyName>
     <ApplicationIcon>Assets/foxy.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>4.0.0</Version>
-    <AssemblyVersion>4.0.0.0</AssemblyVersion>
-    <FileVersion>4.0.0.0</FileVersion>
+    <Version>4.1.0</Version>
+    <AssemblyVersion>4.1.0.0</AssemblyVersion>
+    <FileVersion>4.1.0.0</FileVersion>
     <Product>Foxify</Product>
     <Company>Foxify</Company>
     <Authors>fusagein</Authors>
@@ -35,22 +35,14 @@
     <PackageReference Include="Avalonia" Version="12.2.1" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
-    <PackageReference Include="Avalonia.Controls.WebView" Version="12.1.2" />
   </ItemGroup>
 
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
-    <AvaloniaResource Include="Icons\**" />
   </ItemGroup>
 
-  <!-- The interface (HTML/CSS/JS) is embedded as plain resources and served to the
-       WebView over loopback by UiServer, so nothing is extracted next to the exe. -->
   <ItemGroup>
-    <EmbeddedResource Include="..\..\ui\src\**\*"
-                      LogicalName="ui.src.%(RecursiveDir)%(Filename)%(Extension)"
-                      Exclude="..\..\ui\src\flags\**" />
-    <EmbeddedResource Include="..\..\ui\src\flags\**\*.png"
-                      LogicalName="Assets.Flags.%(Filename)%(Extension)" />
+    <ProjectReference Include="..\Foxify.UI\Foxify.UI.csproj" />
   </ItemGroup>
 
   <ItemGroup>

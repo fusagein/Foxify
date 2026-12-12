@@ -25,17 +25,21 @@ Sing-box core · Firefox Account sign-in · system proxy and TUN · one self-con
 
 ## What it is
 
-Foxify is a from-scratch rebuild of my Windows VPN client. The visual layer, the bridge and the
-window chrome are new; the network engine is the same code that has been running in the previous
-builds (Firefox Accounts → Guardian proxy pass → bundled sing-box core over HTTP/2 CONNECT).
+Foxify is a from-scratch Windows client for the Firefox VPN network. Everything you see is drawn by
+Avalonia itself — real XAML views, custom-drawn controls, no HTML, no WebView, no bundled browser.
+The engine is plain C# (Firefox Accounts → Guardian proxy pass → bundled sing-box core over HTTP/2 CONNECT)
+and it owns every behaviour the interface exposes.
 
 | | |
 |---|---|
-| **Interface** | HTML/CSS/JS rendered by the Edge WebView2 engine inside an Avalonia window |
-| **Engine** | C# `net10.0` — no reflection hacks, no WebView-driven network code |
+| **Interface** | native Avalonia 12 XAML views, custom-drawn controls, Inter + Tabler icon geometry |
+| **Engine** | C# `net10.0` — accounts, kill switch, auto-reconnect, traffic accounting, sing-box supervisor |
 | **Core** | `sing-box.exe` + `wintun.dll`, embedded in the executable and unpacked on first run |
-| **Distribution** | one self-contained `Foxify.exe`, no installer, no runtime to install |
-| **Look** | near-black surfaces, one dark-orange accent, Inter, Tabler Icons outline |
+| **Distribution** | one self-contained `Foxify.exe`, no installer, no runtime to install, no WebView2 |
+| **Look** | near-black surfaces, one dark-orange accent, one accent colour, everything dark-only |
+
+Every screenshot in this README is rendered from the shipping XAML by `tools/Foxify.Showcase`
+in CI — if a screen fails to build or render, the build fails.
 
 <div align="center">
 <img src="docs/screenshots/01-connection.png" width="820" alt="Connection screen" />
@@ -43,12 +47,12 @@ builds (Firefox Accounts → Guardian proxy pass → bundled sing-box core over 
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/03-locations.png" alt="Locations" /></td>
-<td width="50%"><img src="docs/screenshots/04-activity.png" alt="Activity" /></td>
+<td width="50%"><img src="docs/screenshots/02-locations.png" alt="Locations" /></td>
+<td width="50%"><img src="docs/screenshots/03-activity.png" alt="Activity" /></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/05-settings.png" alt="Settings" /></td>
-<td width="50%"><img src="docs/screenshots/02-connected.png" alt="Connected" /></td>
+<td width="50%"><img src="docs/screenshots/04-settings.png" alt="Settings" /></td>
+<td width="50%"><img src="docs/screenshots/05-account.png" alt="Account" /></td>
 </tr>
 </table>
 
@@ -57,7 +61,15 @@ builds (Firefox Accounts → Guardian proxy pass → bundled sing-box core over 
 - **One-click connect** with a state-aware power control (idle → connecting → connected / attention).
 - **Locations** from Mozilla's live server directory, searchable, with favourites and TCP latency probing.
 - **Activity** — today / week / month / all-time payload counted by the local core, plus a 14-day chart and the raw core log.
-- **Settings** for TUN, system proxy, local port, DoH resolver, IP family, MTU, LAN bypass, startup behaviour.
+- **Kill switch** — real Windows Firewall rules that block all traffic except the local proxy, DHCP and
+  (optionally) the LAN while the tunnel is up; rules are removed on disconnect, on exit and on repair,
+  and a leftover marker file is cleaned up on the next launch.
+- **Auto-reconnect** — re-dials with exponential backoff (2 → 30 s) when the core dies or the network
+  changes, keeps the kill switch armed while doing it, and stays quiet when you disconnected on purpose.
+- **Repair network** — drops firewall rules, restores the previous WinINET/WinHTTP proxy and flushes DNS
+  in one action, exposed on the connection screen and in Settings.
+- **Settings** for TUN, system proxy, local port, DoH resolver, MTU, LAN bypass, startup behaviour, kill
+  switch and auto-reconnect.
 - **Tray** — closing the window hides Foxify; the tray menu can reopen, disconnect or exit.
 - **Single instance** — a second launch surfaces the running window instead of starting another engine.
 - **Secrets stay local** — account tokens and the local proxy password are DPAPI-protected for the current Windows user.
@@ -67,9 +79,8 @@ builds (Firefox Accounts → Guardian proxy pass → bundled sing-box core over 
 Download the latest `Foxify.exe` from [Releases](https://github.com/fusagein/Foxify/releases/latest),
 verify the published SHA-256, and run it.
 
-Nothing else is required on a current Windows 10/11 install. Foxify renders its interface with the
-**Microsoft Edge WebView2 runtime**, which ships with Windows; if it is missing (stripped or offline
-images) the app tells you and links to the Evergreen installer instead of failing silently.
+Nothing else is required: Windows 10/11 x64 and nothing more. There is no WebView2, no browser engine,
+no installer and no .NET runtime to install — the interface is native Avalonia, the runtime is bundled.
 
 ## Build from source
 
@@ -97,37 +108,39 @@ On Linux/macOS the same steps work with `scripts/fetch-core.sh` and `scripts/pub
 ### Repository layout
 
 ```
-src/Foxify.Engine/     networking engine: accounts, Guardian, directory, sing-box supervisor, settings store
-src/Foxify.App/        Avalonia shell: window, title bar, WebView host, JSON bridge, tray
-ui/src/                the interface itself (index.html, app.css, app.js, icons.js)
-ui/tools/              Playwright script that renders interface snapshots in CI
-tests/Foxify.Tests/    engine test runner (78 checks)
+src/Foxify.Engine/     networking engine: accounts, Guardian, directory, kill switch, sing-box supervisor
+src/Foxify.UI/         the interface: XAML views, theme tokens, custom controls, view-model (net10.0)
+src/Foxify.App/        Windows shell: window chrome, tray, single instance, bundled core
+tools/Foxify.Showcase/ headless renderer used by CI to produce docs/screenshots (no display needed)
+tests/Foxify.Tests/    engine test runner (92 checks)
 scripts/               fetch-core, publish
-docs/                  screenshots and design notes
+docs/screenshots/      the PNGs in this README, regenerated by CI
 ```
 
 ### How the interface talks to the engine
 
-The page is served from memory over a loopback-only `TcpListener` under a per-session path token,
-so no interface files are written to disk and nothing is exposed beyond `127.0.0.1`. Every action is
-one JSON envelope; replies come back as `{ id, value }` and the engine pushes state on named channels.
+There is no bridge, no IPC and no serialisation: the views bind to a `MainViewModel` that wraps
+`AppBackend` directly, and the engine raises `Changed` / `LogAdded` events which are marshalled to the
+UI thread. Because `Foxify.UI` targets plain `net10.0` and owns no Windows API, the same screens can be
+rendered headlessly on Linux — which is what CI does:
 
-```
-page ──postMessage({ id, action, payload })──▶ NativeWebViewHost ──▶ AppBridge ──▶ AppBackend
-page ◀──window.__foxify.emit({ channel, payload })─────── AppBridge ◀── engine events
+```bash
+dotnet run --project tools/Foxify.Showcase -c Release -- docs/screenshots
 ```
 
-The web layer never touches the network: the tunnel, the accounts API and the core are engine-side only.
+That command builds the real views, boots the real engine in preview mode (no network, no sing-box) and
+writes `01-connection.png` … `06-connecting.png`. It is a visual regression gate, not a mock-up.
 
 ## Limitations
 
 Foxify is a small client for a specific upstream, not a general-purpose VPN suite.
 
-- **No kill switch.** If the tunnel dies, traffic that was not captured by the proxy continues directly.
-- **System proxy is not universal.** Apps that ignore the Windows proxy setting (some games, some CLI tools) bypass the tunnel.
+- **The kill switch needs administrator rights.** It is implemented with `netsh advfirewall` rules; a
+  non-elevated Foxify says so in Settings and logs a warning instead of pretending it is armed.
+- **System proxy is not universal.** Apps that ignore the Windows proxy setting (some games, some CLI
+  tools) bypass the tunnel; the kill switch is the mitigation for that.
 - **TUN and DNS behaviour** are configured conservatively but have not been verified against a leak-testing methodology on real hardware.
 - **UDP 443** is not tunnelled; optional QUIC blocking exists only as a troubleshooting switch and breaks some apps.
-- **Kill switch, Wi-Fi auto-connect and reconnect-after-drop are not implemented** — the UI says so rather than pretending.
 - A Firefox Account with an active VPN subscription is required to obtain proxy passes.
 
 ## Privacy
@@ -144,8 +157,7 @@ See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
 
 ## Credits
 
-- [Avalonia](https://avaloniaui.net/) — desktop shell and window chrome
-- [Microsoft Edge WebView2](https://learn.microsoft.com/microsoft-edge/webview2/) — interface host
+- [Avalonia](https://avaloniaui.net/) — native desktop UI toolkit (views, controls, rendering)
 - [Tabler Icons](https://tabler.io/icons) — outline icon geometry (MIT)
 - [Inter](https://rsms.me/inter/) — typeface (SIL OFL 1.1)
 - [sing-box](https://sing-box.sagernet.org/) — tunnel core (GPL-3.0, bundled as a separate process)

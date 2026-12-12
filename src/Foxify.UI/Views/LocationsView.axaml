@@ -1,0 +1,91 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Foxify.UI.ViewModels"
+             xmlns:c="using:Foxify.UI.Controls"
+             xmlns:conv="using:Foxify.UI.Controls"
+             x:Class="Foxify.UI.Views.LocationsView"
+             x:DataType="vm:MainViewModel"
+             x:CompileBindings="True">
+
+  <Grid RowDefinitions="Auto,Auto,*" Margin="26,20,26,20">
+
+    <Grid ColumnDefinitions="*,Auto">
+      <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+        <Border Classes="inset" Padding="10,7" Width="230" CornerRadius="8">
+          <Grid ColumnDefinitions="Auto,*">
+            <c:Icon Data="{x:Static c:Icons.Search}" Size="14" Foreground="{StaticResource Text3}" />
+            <TextBox x:Name="SearchBox" Grid.Column="1" Text="{Binding Search, Mode=TwoWay}"
+                     PlaceholderText="Search country or city" Background="Transparent" BorderThickness="0"
+                     Padding="6,0" MinHeight="18" FontSize="12" />
+          </Grid>
+        </Border>
+        <StackPanel Orientation="Horizontal" Spacing="4">
+          <RadioButton x:Name="FilterAll" Classes="nav" GroupName="filter" Content="All" IsChecked="True"
+                       Padding="11,7" Click="OnFilter" Tag="all" />
+          <RadioButton Classes="nav" GroupName="filter" Content="Countries" Padding="11,7"
+                       Click="OnFilter" Tag="countries" />
+          <RadioButton Classes="nav" GroupName="filter" Content="Cities" Padding="11,7"
+                       Click="OnFilter" Tag="cities" />
+          <RadioButton Classes="nav" GroupName="filter" Content="Favourites" Padding="11,7"
+                       Click="OnFilter" Tag="favourites" />
+        </StackPanel>
+      </StackPanel>
+
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+        <Button Classes="ghost" Click="OnRefresh" Padding="11,7">
+          <StackPanel Orientation="Horizontal" Spacing="7">
+            <c:Icon Data="{x:Static c:Icons.Refresh}" Size="13" Foreground="{StaticResource Text2}" />
+            <TextBlock Text="Refresh" FontSize="11.5" Foreground="{StaticResource Text2}" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+    </Grid>
+
+    <Border Grid.Row="1" Height="1" Background="{StaticResource LineSoft}" Margin="0,16,0,0" />
+
+    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Margin="0,6,0,0">
+      <ItemsControl ItemsSource="{Binding Filtered}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <WrapPanel Orientation="Horizontal" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:CountryTile">
+            <Button Classes="tile" Click="OnTile" Tag="{Binding}" Margin="0,10,10,0" Padding="0"
+                    Background="Transparent" BorderThickness="0" CornerRadius="12">
+              <Border Width="212" Padding="14,12" CornerRadius="12"
+                      Background="{Binding Selected, Converter={x:Static conv:SelectedBrushConverter.Background}}"
+                      BorderBrush="{Binding Selected, Converter={x:Static conv:SelectedBrushConverter.Border}}"
+                      BorderThickness="1">
+                <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+                  <Border Width="32" Height="24" CornerRadius="4" Background="{StaticResource Surface3}"
+                          ClipToBounds="True" VerticalAlignment="Center">
+                    <Grid>
+                      <c:Icon Data="{x:Static c:Icons.World}" Size="13" Foreground="{StaticResource Text3}"
+                              IsVisible="{Binding !HasFlag}" />
+                      <Image Source="{Binding Flag, Converter={x:Static conv:FlagConverter.Instance}}" Stretch="UniformToFill" />
+                    </Grid>
+                  </Border>
+                  <StackPanel Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center" Spacing="1">
+                    <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Sub}" FontSize="10.5" Foreground="{StaticResource Text3}"
+                               TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Ping}" FontSize="10.5" FontFamily="{StaticResource MonoFont}"
+                               Foreground="{StaticResource Text3}" HorizontalAlignment="Right"
+                               IsVisible="{Binding HasPing}" />
+                  </StackPanel>
+                  <Border Grid.Row="1" Grid.ColumnSpan="3" Height="1" Background="{StaticResource LineSoft}"
+                          Margin="0,10,0,0" IsVisible="{Binding IsCity}" />
+                </Grid>
+              </Border>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

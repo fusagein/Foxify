@@ -1,0 +1,244 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Foxify.UI.ViewModels"
+             xmlns:c="using:Foxify.UI.Controls"
+             x:Class="Foxify.UI.Views.ConnectionView"
+             x:DataType="vm:MainViewModel"
+             x:CompileBindings="True">
+
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <Grid ColumnDefinitions="*,296" Margin="26,20,26,24" RowDefinitions="Auto,Auto" >
+
+      <!-- ===================== hero ===================== -->
+      <Border Grid.Column="0" Grid.Row="0" Classes="card" Padding="0" ClipToBounds="True" MinHeight="360"
+              Background="{StaticResource CardGradientAccent}">
+        <Grid RowDefinitions="Auto,*">
+          <!-- status line -->
+          <Grid ColumnDefinitions="Auto,*,Auto" Margin="22,18,22,0">
+            <Border x:Name="StateChip" Classes="badge" Grid.Column="0"
+                    Background="{Binding HeroBrush}" BorderBrush="#2E241D">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <Ellipse x:Name="StateDot" Width="7" Height="7" Fill="{StaticResource AccentBright}"
+                         VerticalAlignment="Center" />
+                <TextBlock Text="{Binding StateLabel}" FontSize="10" FontWeight="Bold"
+                           Foreground="{StaticResource Text}" LetterSpacing="1.2" />
+              </StackPanel>
+            </Border>
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+              <Border Classes="badge" Background="Transparent" BorderBrush="{StaticResource LineSoft}"
+                      ToolTip.Tip="Local network availability">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <c:Icon Data="{x:Static c:Icons.Wifi}" Size="12" Thickness="1.7"
+                          Foreground="{StaticResource Text3}" />
+                  <TextBlock Text="{Binding NetworkChip}" FontSize="10.5" Foreground="{StaticResource Text2}" />
+                </StackPanel>
+              </Border>
+              <Border Classes="badge" Background="Transparent" BorderBrush="{StaticResource LineSoft}"
+                      IsVisible="{Binding KillSwitchActive}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <c:Icon Data="{x:Static c:Icons.ShieldLock}" Size="12" Thickness="1.7"
+                          Foreground="{StaticResource Ok}" />
+                  <TextBlock Text="Kill switch armed" FontSize="10.5" Foreground="{StaticResource Ok}" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </Grid>
+
+          <!-- power -->
+          <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center"
+                      Margin="0,6,0,16" Spacing="2">
+            <c:PowerButton x:Name="Power" State="{Binding State}" HorizontalAlignment="Center"
+                           />
+
+            <TextBlock Text="{Binding StateHeadline}" FontSize="22" FontWeight="SemiBold"
+                       HorizontalAlignment="Center" Margin="0,10,0,0" LetterSpacing="-0.4" />
+            <TextBlock Text="{Binding StateDetail}" Classes="muted" FontSize="12.5"
+                       HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="440"
+                       TextWrapping="Wrap" Margin="0,5,0,0" MinHeight="32" />
+
+            <Button x:Name="Primary" Click="OnPrimary" Classes="primary"
+                    HorizontalAlignment="Center" Margin="0,12,0,0" Padding="28,11" MinWidth="160">
+              <StackPanel Orientation="Horizontal" Spacing="9">
+                <c:Icon x:Name="PrimaryIcon" Data="{x:Static c:Icons.Power}" Size="15" Thickness="2"
+                        Foreground="{StaticResource AccentInk}" />
+                <TextBlock x:Name="PrimaryText" Text="{Binding PrimaryLabel}" LetterSpacing="0.8"
+                           FontSize="12" FontWeight="Bold" Foreground="{StaticResource AccentInk}" />
+              </StackPanel>
+            </Button>
+
+            <Button Classes="naked" HorizontalAlignment="Center" Margin="0,6,0,0" Click="OnRepair"
+                    IsVisible="{Binding IsError}" ToolTip.Tip="Remove firewall rules and restore the system proxy">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <c:Icon Data="{x:Static c:Icons.Refresh}" Size="13" Foreground="#FFB4A5" />
+                <TextBlock Text="Repair network settings" FontSize="11" Foreground="#FFB4A5" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- ===================== session side ===================== -->
+      <StackPanel Grid.Column="1" Grid.Row="0" Margin="16,0,0,0" Spacing="12">
+
+        <Border Classes="card" Padding="16,14">
+          <StackPanel Spacing="14">
+            <TextBlock Text="THIS SESSION" Classes="caps" />
+
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="3">
+                <TextBlock Text="Time connected" Classes="dim" FontSize="11" />
+                <TextBlock Text="{Binding Duration}" FontSize="22" FontWeight="SemiBold"
+                           FontFamily="{StaticResource MonoFont}" LetterSpacing="-0.2" />
+              </StackPanel>
+              <c:Icon Grid.Column="1" Data="{x:Static c:Icons.Stopwatch}" Size="17"
+                      Foreground="{StaticResource Text3}" VerticalAlignment="Top" />
+            </Grid>
+
+            <Border Height="1" Background="{StaticResource LineSoft}" />
+
+            <StackPanel Spacing="3">
+              <TextBlock Text="Exit IP" Classes="dim" FontSize="11" />
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding ExitIp}" Classes="mono" FontSize="14"
+                           Foreground="{StaticResource Text}" />
+                <Button Grid.Column="1" Classes="naked" Padding="5" Click="OnCheckIp"
+                        ToolTip.Tip="Ask the edge for this connection's public IP">
+                  <c:Icon Data="{x:Static c:Icons.Refresh}" Size="12" Foreground="{StaticResource Text3}" />
+                </Button>
+              </Grid>
+            </StackPanel>
+
+            <Border Height="1" Background="{StaticResource LineSoft}" />
+
+            <StackPanel Spacing="6">
+              <TextBlock Text="Protocol" Classes="dim" FontSize="11" />
+              <TextBlock Text="{Binding Protocol}" Classes="mono" FontSize="11.5" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" Padding="16,14">
+          <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="DESTINATION" Classes="caps" />
+              <Button Grid.Column="1" Classes="naked" Padding="3" Click="OnOpenLocations"
+                      ToolTip.Tip="Change location">
+                <c:Icon Data="{x:Static c:Icons.ChevronRight}" Size="14" Foreground="{StaticResource Text3}" />
+              </Button>
+            </Grid>
+            <Grid ColumnDefinitions="Auto,*">
+              <Border Width="34" Height="26" CornerRadius="5" Background="{StaticResource Surface3}"
+                      ClipToBounds="True" VerticalAlignment="Center">
+                <Grid>
+                  <c:Icon x:Name="DestinationGlobe" Data="{x:Static c:Icons.World}" Size="15"
+                          Foreground="{StaticResource Text3}" IsVisible="False" />
+                  <Image x:Name="DestinationFlag" Source="{Binding LocationFlag, Converter={x:Static c:FlagConverter.Instance}}" Stretch="UniformToFill" />
+                </Grid>
+              </Border>
+              <StackPanel Grid.Column="1" Margin="10,0,0,0" Spacing="1" VerticalAlignment="Center">
+                <TextBlock Text="{Binding LocationName}" FontWeight="SemiBold" FontSize="13" />
+                <TextBlock Text="{Binding LocationSub}" Classes="dim" FontSize="11" />
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" Padding="16,14">
+          <StackPanel Spacing="10">
+            <TextBlock Text="TOTAL USAGE" Classes="caps" />
+            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto">
+              <StackPanel Spacing="2">
+                <TextBlock Text="{Binding TodayUsage}" FontSize="15" FontWeight="SemiBold" />
+                <TextBlock Text="Today" Classes="dim" FontSize="10.5" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock Text="{Binding WeekUsage}" FontSize="15" FontWeight="SemiBold" />
+                <TextBlock Text="This week" Classes="dim" FontSize="10.5" />
+              </StackPanel>
+              <StackPanel Grid.Row="1" Spacing="2" Margin="0,10,0,0">
+                <TextBlock Text="{Binding MonthUsage}" FontSize="15" FontWeight="SemiBold" />
+                <TextBlock Text="This month" Classes="dim" FontSize="10.5" />
+              </StackPanel>
+              <StackPanel Grid.Row="1" Grid.Column="1" Spacing="2" Margin="0,10,0,0">
+                <TextBlock Text="{Binding LifetimeUsage}" FontSize="15" FontWeight="SemiBold" />
+                <TextBlock Text="All time" Classes="dim" FontSize="10.5" />
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <!-- ===================== throughput ===================== -->
+      <Border Grid.Column="0" Grid.Row="1" Classes="card" Margin="0,14,0,0" Padding="20,16">
+        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,*">
+
+          <StackPanel Orientation="Horizontal" Spacing="26">
+            <StackPanel Spacing="2">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <c:Icon Data="{x:Static c:Icons.ArrowDown}" Size="12" Thickness="2"
+                        Foreground="{StaticResource AccentBright}" />
+                <TextBlock Text="DOWNLOAD" Classes="caps" FontSize="9" />
+              </StackPanel>
+              <TextBlock x:Name="DownText" Text="{Binding DownRate}" FontSize="19" FontWeight="SemiBold" />
+            </StackPanel>
+            <StackPanel Spacing="2">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <c:Icon Data="{x:Static c:Icons.ArrowUp}" Size="12" Thickness="2"
+                        Foreground="#7C8FF0" />
+                <TextBlock Text="UPLOAD" Classes="caps" FontSize="9" />
+              </StackPanel>
+              <TextBlock x:Name="UpText" Text="{Binding UpRate}" FontSize="19" FontWeight="SemiBold" />
+            </StackPanel>
+            <StackPanel Spacing="2">
+              <TextBlock Text="SESSION" Classes="caps" FontSize="9" />
+              <TextBlock x:Name="SessionText" Text="{Binding SessionTotal}" FontSize="19"
+                         FontWeight="SemiBold" Foreground="{StaticResource Text2}" />
+            </StackPanel>
+          </StackPanel>
+
+          <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Top" Spacing="1">
+            <TextBlock Text="{Binding SessionLabel}" Classes="dim" FontSize="10.5"
+                       HorizontalAlignment="Right" />
+            <TextBlock Text="{Binding SessionUp, StringFormat='↑ {0}'}" Classes="dim" FontSize="10.5"
+                       HorizontalAlignment="Right" />
+          </StackPanel>
+
+          <Border Grid.Row="1" Grid.ColumnSpan="2" Margin="0,14,0,0" MinHeight="74"
+                  Background="{StaticResource Inset}" CornerRadius="10" ClipToBounds="True">
+            <c:Sparkline x:Name="Spark" DownBrush="{StaticResource AccentBright}"
+                         UpBrush="#7C8FF0" Margin="2,8,2,2" />
+          </Border>
+        </Grid>
+      </Border>
+
+      <!-- ===================== protection strip ===================== -->
+      <Border Grid.Column="1" Grid.Row="1" Classes="cardFlat" Margin="16,14,0,0" Padding="14,12"
+              VerticalAlignment="Stretch">
+        <StackPanel Spacing="9">
+          <TextBlock Text="PROTECTION" Classes="caps" FontSize="9.5" />
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Border Classes="badge" x:Name="KillChip" Padding="8,3">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <Ellipse x:Name="KillDot" Width="5" Height="5" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding KillSwitchChip}" FontSize="10" />
+              </StackPanel>
+            </Border>
+            <Border Classes="badge" x:Name="AutoChip" Padding="8,3">
+              <StackPanel Orientation="Horizontal" Spacing="5">
+                <Ellipse x:Name="AutoDot" Width="5" Height="5" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding AutoReconnectChip}" FontSize="10" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+          <Button Classes="ghost" Padding="10,7" Click="OnRepair" HorizontalAlignment="Stretch">
+            <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center">
+              <c:Icon Data="{x:Static c:Icons.Refresh}" Size="12" Foreground="{StaticResource Text2}" />
+              <TextBlock Text="Repair network" FontSize="11" Foreground="{StaticResource Text2}" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </ScrollViewer>
+</UserControl>

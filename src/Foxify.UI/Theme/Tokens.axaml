@@ -1,0 +1,102 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- ================= surfaces ================= -->
+  <SolidColorBrush x:Key="Bg" Color="#090807" />
+  <SolidColorBrush x:Key="Panel" Color="#0E0C0A" />
+  <SolidColorBrush x:Key="Surface" Color="#131110" />
+  <SolidColorBrush x:Key="Surface2" Color="#191513" />
+  <SolidColorBrush x:Key="Surface3" Color="#211B17" />
+  <SolidColorBrush x:Key="Inset" Color="#0B0A09" />
+
+  <!-- ================= lines ================= -->
+  <SolidColorBrush x:Key="Line" Color="#26201C" />
+  <SolidColorBrush x:Key="LineSoft" Color="#1B1714" />
+  <SolidColorBrush x:Key="LineStrong" Color="#35291F" />
+
+  <!-- ================= type ================= -->
+  <SolidColorBrush x:Key="Text" Color="#F4EFE9" />
+  <SolidColorBrush x:Key="Text2" Color="#A89A8D" />
+  <SolidColorBrush x:Key="Text3" Color="#6D635B" />
+
+  <!-- ================= accent (dark orange) ================= -->
+  <SolidColorBrush x:Key="Accent" Color="#C2410C" />
+  <SolidColorBrush x:Key="AccentBright" Color="#F97316" />
+  <SolidColorBrush x:Key="AccentSoft" Color="#FF9D5C" />
+  <SolidColorBrush x:Key="AccentDeep" Color="#7C2D12" />
+  <SolidColorBrush x:Key="AccentTint" Color="#1E1409" />
+  <SolidColorBrush x:Key="AccentTintSoft" Color="#2A1A0C" />
+  <SolidColorBrush x:Key="AccentInk" Color="#1A0D05" />
+  <LinearGradientBrush x:Key="AccentGradient" StartPoint="0%,0%" EndPoint="0%,100%">
+    <GradientStop Color="#F97316" Offset="0" />
+    <GradientStop Color="#C2410C" Offset="1" />
+  </LinearGradientBrush>
+
+  <!-- ================= semantic ================= -->
+  <SolidColorBrush x:Key="Ok" Color="#37D399" />
+  <SolidColorBrush x:Key="OkDim" Color="#1B3A2F" />
+  <SolidColorBrush x:Key="Warn" Color="#EAB308" />
+  <SolidColorBrush x:Key="Err" Color="#EF4444" />
+  <SolidColorBrush x:Key="ErrDim" Color="#3A1512" />
+
+  <!-- ================= gradients ================= -->
+  <LinearGradientBrush x:Key="CardGradient" StartPoint="0%,0%" EndPoint="0%,100%">
+    <GradientStop Color="#131110" Offset="0" />
+    <GradientStop Color="#0E0C0A" Offset="1" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="CardGradientAccent" StartPoint="0%,0%" EndPoint="0%,100%">
+    <GradientStop Color="#1D1208" Offset="0" />
+    <GradientStop Color="#0D0B0A" Offset="1" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="BrandGradient" StartPoint="0%,0%" EndPoint="100%,100%">
+    <GradientStop Color="#FF9D5C" Offset="0" />
+    <GradientStop Color="#F97316" Offset="0.45" />
+    <GradientStop Color="#7C2D12" Offset="1" />
+  </LinearGradientBrush>
+
+  <!-- ================= Fluent theme overrides ================= -->
+  <!-- Fluent defaults its controls to Windows blue; the palette here is dark orange only. -->
+  <Color x:Key="ToggleSwitchFillOn">#F97316</Color>
+  <Color x:Key="ToggleSwitchFillOnPointerOver">#FB8A2E</Color>
+  <Color x:Key="ToggleSwitchFillOnPressed">#C2410C</Color>
+  <Color x:Key="ToggleSwitchStrokeOn">#F97316</Color>
+  <Color x:Key="ToggleSwitchStrokeOnPointerOver">#FB8A2E</Color>
+  <Color x:Key="ToggleSwitchKnobFillOn">#FFF7ED</Color>
+  <Color x:Key="ToggleSwitchKnobFillOnPointerOver">#FFFFFF</Color>
+  <Color x:Key="ToggleSwitchKnobFillOnPressed">#FFEDD5</Color>
+  <Color x:Key="ToggleSwitchFillOff">#211B17</Color>
+  <Color x:Key="ToggleSwitchFillOffPointerOver">#2A231E</Color>
+  <Color x:Key="ToggleSwitchStrokeOff">#35291F</Color>
+  <Color x:Key="ToggleSwitchStrokeOffPointerOver">#43352A</Color>
+  <Color x:Key="ToggleSwitchKnobFillOff">#8C8078</Color>
+  <Color x:Key="ToggleSwitchKnobFillOffPointerOver">#A89A8D</Color>
+  <Color x:Key="TextControlSelectionHighlightColor">#7C2D12</Color>
+  <Color x:Key="TextControlBackgroundFocused">#131110</Color>
+  <Color x:Key="TextControlBorderBrushFocused">#C2410C</Color>
+  <Color x:Key="ComboBoxDropDownBackground">#131110</Color>
+  <Color x:Key="ComboBoxDropDownBorderBrush">#26201C</Color>
+  <Color x:Key="ComboBoxItemBackgroundPointerOver">#211B17</Color>
+  <Color x:Key="ComboBoxItemBackgroundSelected">#1E1409</Color>
+  <Color x:Key="ComboBoxItemBackgroundSelectedPointerOver">#2A1A0C</Color>
+  <SolidColorBrush x:Key="ToggleSwitchFillOnBrush" Color="#F97316" />
+  <SolidColorBrush x:Key="ToggleSwitchKnobFillOnBrush" Color="#FFF7ED" />
+  <Color x:Key="SystemAccentColor">#F97316</Color>
+  <Color x:Key="SystemAccentColorDark1">#C2410C</Color>
+  <Color x:Key="SystemAccentColorLight1">#FB8A2E</Color>
+  <Color x:Key="SystemAccentColorDark2">#7C2D12</Color>
+  <Color x:Key="SystemAccentColorLight2">#FF9D5C</Color>
+  <Color x:Key="SystemAccentColorDark3">#5A1F0C</Color>
+  <Color x:Key="SystemAccentColorLight3">#FFB88A</Color>
+
+  <!-- ================= typography ================= -->
+  <FontFamily x:Key="UiFont">avares://Foxify.UI/Assets/Fonts#Inter</FontFamily>
+  <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas, monospace</FontFamily>
+
+  <!-- ================= metrics ================= -->
+  <CornerRadius x:Key="RSm">8</CornerRadius>
+  <CornerRadius x:Key="RMd">12</CornerRadius>
+  <CornerRadius x:Key="RLg">18</CornerRadius>
+  <CornerRadius x:Key="RXl">24</CornerRadius>
+  <Thickness x:Key="PagePad">26,20,26,24</Thickness>
+
+</ResourceDictionary>

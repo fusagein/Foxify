@@ -1,0 +1,67 @@
+using Avalonia;
+using Avalonia.Controls.Primitives;
+using Avalonia.Media;
+
+namespace Foxify.UI.Controls;
+
+/// <summary>
+/// A stroke icon rendered from Tabler path geometry. Foreground is inherited, so an icon
+/// follows whatever colour its container sets — exactly like the rest of the type.
+/// </summary>
+public sealed class Icon : TemplatedControl
+{
+    public static readonly StyledProperty<Geometry?> DataProperty =
+        AvaloniaProperty.Register<Icon, Geometry?>(nameof(Data));
+
+    public static readonly StyledProperty<double> SizeProperty =
+        AvaloniaProperty.Register<Icon, double>(nameof(Size), 18d);
+
+    public static readonly StyledProperty<double> ThicknessProperty =
+        AvaloniaProperty.Register<Icon, double>(nameof(Thickness), 1.8d);
+
+    static Icon()
+    {
+        AffectsRender<Icon>(DataProperty, SizeProperty, ThicknessProperty);
+        AffectsMeasure<Icon>(SizeProperty);
+    }
+
+    public Geometry? Data
+    {
+        get => GetValue(DataProperty);
+        set => SetValue(DataProperty, value);
+    }
+
+    public double Size
+    {
+        get => GetValue(SizeProperty);
+        set => SetValue(SizeProperty, value);
+    }
+
+    public double Thickness
+    {
+        get => GetValue(ThicknessProperty);
+        set => SetValue(ThicknessProperty, value);
+    }
+
+    protected override Size MeasureOverride(Size availableSize) => new(Size, Size);
+
+    public override void Render(DrawingContext context)
+    {
+        var geometry = Data;
+        if (geometry is null) return;
+
+        var bounds = geometry.Bounds;
+        if (bounds.Width <= 0 || bounds.Height <= 0) return;
+
+        var scale = Size / 24d;
+        using (context.PushTransform(Matrix.CreateScale(scale, scale)))
+        {
+            var pen = new Pen(Foreground ?? Brushes.White, Thickness / scale)
+            {
+                LineCap = PenLineCap.Round,
+                LineJoin = PenLineJoin.Round
+            };
+            context.DrawGeometry(null, pen, geometry);
+        }
+    }
+}

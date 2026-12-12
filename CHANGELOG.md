@@ -3,6 +3,55 @@
 All notable changes to Foxify. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [semantic versioning](https://semver.org/).
 
+## [4.1.0] — 2026-12-12
+
+The 4.0.0 build made two things obvious in use: the window was two windows stacked on top of each
+other, and several features were furniture. Both are fixed here.
+
+### Interface — rebuilt without a browser
+
+- **No WebView2, no HTML, no loopback HTTP server.** The interface is native Avalonia XAML
+  (`src/Foxify.UI`): real views, real controls, real text. The `Avalonia.Controls.WebView` package,
+  the `ui/` folder, the JSON bridge and the in-memory web server are gone.
+- **Fixed the double title bar.** One custom chrome row inside the same window; drag, minimise,
+  maximise and close all work on it.
+- **Fixed the empty window.** The connection screen stretches with the window instead of rendering at
+  a fixed size, so there is no dead area under the content.
+- **Fixed stale traffic numbers.** Download/upload/session counters and both charts are driven only
+  while the tunnel is up; disconnecting zeroes them instead of leaving the last sampled rate on screen.
+- **New look** — custom-drawn power control with a connecting halo, dark-orange design tokens, Inter,
+  and Tabler icon geometry drawn as vector paths.
+- **New layout** — sidebar navigation (Connection / Locations / Activity / Settings / Account), a live
+  status chip in the title bar and a one-click toggle in the sidebar footer.
+
+### Engine — features that actually do something
+
+- **Kill switch** (`KillSwitch.cs`): `netsh advfirewall` rules that block every route except the local
+  proxy and DHCP, plus an allow rule; a marker file makes them recoverable after a crash, and they are
+  removed on disconnect, on exit and on repair. Requires elevation and says so when it is missing.
+- **Auto-reconnect** (`ConnectivityMonitor.cs` + `AppBackend`): exponential backoff (2 → 30 s) after an
+  unexpected core exit, on network loss and on network change; keeps the kill switch armed while
+  reconnecting and never re-dials after a deliberate disconnect.
+- **Repair network**: removes firewall rules, restores the previous WinINET and WinHTTP proxy and
+  flushes the DNS cache.
+- **Real sign-in in the UI**: password sign-in plus the e-mail / authenticator code step, with the
+  engine's errors shown where they happen.
+- `AppBackend` is `IDisposable` and releases the watcher, the preview timer and the firewall rules.
+
+### Tests and CI
+
+- 92 engine checks (was 78): kill-switch marker and refusal paths, connectivity monitor, settings
+  round-trip and flag-code mapping.
+- The `interface snapshots` job no longer runs Playwright against HTML. It builds the real views and
+  renders them headlessly with `tools/Foxify.Showcase`, failing the build if any screen throws.
+
+### Known limitations
+
+- The kill switch needs administrator rights; without them Foxify refuses to claim it is armed.
+- TUN, DNS and leak behaviour are configured conservatively but have not been independently audited.
+- The packaged executable is built by CI on Windows and has not been executed by the maintainer in this
+  environment; behaviour against a live Firefox VPN subscription is unverified here.
+
 ## [4.0.0] — 2026-12-12
 
 The rebuild. Everything the user sees is new; the network engine is the same code that powered
