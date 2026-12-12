@@ -64,6 +64,17 @@ jobs:
           unzip -l app/libs/libbox.aar | grep -q 'classes.jar' \
             || { echo "::error::libbox.aar has no classes.jar"; exit 1; }
 
+      - name: Validate the tunnel config against the real core
+        run: |
+          set -euo pipefail
+          # Libbox.checkConfig only proves the document decodes; this starts the same
+          # core binary the AAR was built from and proves the document runs.
+          curl -fsSL --retry 3 -o /tmp/sing-box.tar.gz \
+            https://github.com/SagerNet/sing-box/releases/download/v1.14.2/sing-box-1.14.2-linux-amd64.tar.gz
+          tar -xzf /tmp/sing-box.tar.gz -C /tmp
+          /tmp/sing-box-1.14.2-linux-amd64/sing-box version
+          python3 scripts/validate-config.py /tmp/sing-box-1.14.2-linux-amd64/sing-box
+
       - name: Build release APKs
         working-directory: android
         run: |

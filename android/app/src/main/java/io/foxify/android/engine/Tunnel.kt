@@ -54,25 +54,16 @@ class Tunnel(
         return Result.success(Target(edge, label(edge)))
     }
 
-    /** A ready-to-run sing-box document for an already resolved target. */
+    /**
+     * A ready-to-run sing-box document for an already resolved target.
+     *
+     * The pass goes into the document's headers because that is the only place this core
+     * accepts it. When the pass rotates the tunnel is reloaded with a fresh document
+     * rather than patching a file the core never reads.
+     */
     suspend fun configFor(target: Target): String {
         val pass = guardian.fetchPass().token
-        // The pass file the outbound points at, so the core can pick up a refreshed
-        // token without a full restart.
-        writePassFile(pass)
-        return CoreConfig.build(store.settings, target.edge, pass, passFile())
-    }
-
-    /** Where the current proxy pass lives; readable only by this app's sandbox. */
-    fun passFile(): java.io.File = java.io.File(context.filesDir, "proxy-pass")
-
-    private fun writePassFile(pass: String) {
-        runCatching {
-            val file = passFile()
-            file.writeText(pass)
-            file.setReadable(false, false)
-            file.setReadable(true, true)
-        }.onFailure { CoreController.onDebug("could not cache the proxy pass: ${it.message}") }
+        return CoreConfig.build(store.settings, target.edge, pass)
     }
 
     private fun label(edge: ServerRef): String {

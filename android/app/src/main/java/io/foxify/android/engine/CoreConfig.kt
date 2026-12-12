@@ -23,13 +23,7 @@ import kotlinx.serialization.json.putJsonObject
  */
 object CoreConfig {
 
-    fun build(
-        settings: Settings,
-        edge: ServerRef,
-        pass: String,
-        passFile: java.io.File,
-        mtu: Int = DEFAULT_MTU
-    ): String {
+    fun build(settings: Settings, edge: ServerRef, pass: String, mtu: Int = DEFAULT_MTU): String {
         require(edge.host.isNotEmpty()) { "Invalid edge address." }
         require(edge.port in 1..65535) { "Invalid edge port." }
         require(pass.isNotEmpty()) { "A proxy pass is required." }
@@ -56,7 +50,6 @@ object CoreConfig {
                 })
                 put("final", if (dohServer(settings) != null) "remote-dns" else "local-dns")
                 put("disable_cache", false)
-                put("independent_cache", true)
             })
 
             put("inbounds", buildJsonArray {
@@ -91,12 +84,10 @@ object CoreConfig {
                     put("server", edge.host)
                     put("server_port", edge.port)
                     put("domain_resolver", "local-dns")
-                    put("version", 2)
-                    put("disable_version_fallback", true)
-                    // Ask the core to read the bearer token from the pass file each time
-                    // it opens a connection, so a rotated pass takes effect immediately.
-                    put("dynamic_bearer_token", true)
-                    put("bearer_token_file", passFile.absolutePath)
+                    // sing-box 1.14's http outbound is HTTP/1.1 CONNECT with fixed
+                    // headers: `version`, `disable_version_fallback`, `dynamic_bearer_token`
+                    // and `bearer_token_file` are http_client fields, not outbound fields,
+                    // and a rejected config is exactly what put "Not protected" on screen.
                     put("headers", buildJsonObject {
                         put("Proxy-Authorization", "Bearer $pass")
                     })
