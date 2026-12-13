@@ -12,6 +12,10 @@ import io.nekohasekai.libbox.WIFIState
 /**
  * The platform half of the core.
  *
+ * `Platform` itself is supplied per flavour (see the AutoRedirect note at the bottom):
+ * the class cannot be identical for both cores, because the Foxify core asks two more
+ * questions than 1.14.2 does.
+ *
  * sing-box asks its host for four things on Android: a file descriptor for the TUN
  * device, a way to protect its own sockets from being routed back into that TUN, the
  * current interface state, and a shell/notification channel it does not need. Every
@@ -21,7 +25,7 @@ import io.nekohasekai.libbox.WIFIState
  * abort the process. Each body is therefore total — it either returns a value or returns
  * the documented "unavailable" value, and it logs what it did.
  */
-class Platform(
+abstract class PlatformBase(
     private val context: Context,
     private val tunProvider: () -> Int
 ) : PlatformInterface {
@@ -120,10 +124,17 @@ class Platform(
         throw UnsupportedOperationException("User lookup is not available on Android.")
 
     /*
-     * Two methods the Foxify core has and 1.14.2 does not. Declaring them here would stop
-     * the 1.14.2 build compiling ("overrides nothing"); omitting them makes the Foxify
-     * build fail at runtime. The base implementation in the core answers "not supported",
-     * which is the truth for a VpnService-based tunnel that owns routing itself — so
-     * neither the compile nor the run needs them, and android/README.md records it.
+     * The one place where the two cores genuinely differ.
+     *
+     * The Foxify core's PlatformInterface has `UsePlatformAutoRedirect` and
+     * `CreateAutoRedirect`; libbox 1.14.2 does not, so it cannot even be named here — one
+     * source set for both cores would fail to compile against 1.14.2 ("overrides
+     * nothing"). Each flavour supplies the pair instead:
+     *
+     *   src/play/…/AutoRedirect.kt  — knows nothing about the types 1.14.2 lacks
+     *   src/foxifyCore/…/AutoRedirect.kt — implements both honestly
+     *
+     * Auto-redirect is a Windows/Linux feature; on a VpnService the app owns the routing
+     * table itself, so "off" is the correct answer in both flavours.
      */
 }
