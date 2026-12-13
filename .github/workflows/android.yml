@@ -128,6 +128,12 @@ jobs:
             -abis arm64-v8a,x86_64
           # gomobile names the bind output libgojni.so; any .so under the ABI directory is
           # the core, and the name is not fixed across gomobile versions.
+          # The Kotlin imports io.nekohasekai.libbox; a bind without -java_package emits
+          # libbox.* and every import fails with a message that names no cause.
+          rm -rf /tmp/aarcheck && mkdir -p /tmp/aarcheck
+          unzip -q -o android/app/libs-foxify/libbox.aar classes.jar -d /tmp/aarcheck
+          unzip -l /tmp/aarcheck/classes.jar | grep -q 'io/nekohasekai/libbox/Libbox.class' \
+            || { echo "::error::the Foxify AAR does not expose io.nekohasekai.libbox; check -java_package"; exit 1; }
           for abi in arm64-v8a x86_64; do
             unzip -l android/app/libs-foxify/libbox.aar | grep -qE "jni/$abi/.*\.so" \
               || { echo "::error::the Foxify AAR has no native library for $abi"; exit 1; }
