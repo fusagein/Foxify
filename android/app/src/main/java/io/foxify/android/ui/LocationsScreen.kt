@@ -193,7 +193,7 @@ private fun LocationItem(
                 if (selected) Fx.AccentDeep.copy(alpha = 0.6f) else Fx.LineSoft,
                 RoundedCornerShape(Fx.RSm)
             )
-            .clickable(indication = null, interactionSource = interaction, onClick = onSelect)
+            .clickable(interactionSource = interaction, indication = ripple(color = Fx.Text), onClick = onSelect)
             .padding(horizontal = 12.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

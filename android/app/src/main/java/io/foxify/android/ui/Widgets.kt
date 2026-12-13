@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -115,6 +117,20 @@ fun SettingRow(
 }
 
 @Composable
+/**
+ * The ripple every Foxify control uses.
+ *
+ * `indication = null` made buttons silent: nothing moved under the finger, which reads
+ * as "this is not clickable" — the opposite of what a button must say. The tint comes
+ * from the surface the control sits on, so the ripple stays visible on the accent fill
+ * and on the near-black background alike.
+ */
+@Composable
+fun ripple(color: Color): IndicationNodeFactory = androidx.compose.material3.ripple(
+    bounded = true,
+    color = color.copy(alpha = 0.22f)
+)
+
 fun GhostButton(
     text: String,
     onClick: () -> Unit,
@@ -128,7 +144,11 @@ fun GhostButton(
             .clip(RoundedCornerShape(Fx.RSm))
             .background(Fx.Surface2)
             .border(1.dp, Fx.Line, RoundedCornerShape(Fx.RSm))
-            .clickable(enabled = enabled, indication = null, interactionSource = MutableInteractionSource()) { onClick() }
+            .clickable(
+                enabled = enabled,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = ripple(color = tone)
+            ) { onClick() }
             .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -150,7 +170,11 @@ fun PrimaryButton(
                 if (enabled) Brush.linearGradient(listOf(Fx.Accent, Fx.AccentDeep))
                 else Brush.linearGradient(listOf(Fx.Surface3, Fx.Surface3))
             )
-            .clickable(enabled = enabled, indication = null, interactionSource = MutableInteractionSource()) { onClick() }
+            .clickable(
+                enabled = enabled,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = ripple(color = Fx.AccentInk)
+            ) { onClick() }
             .padding(horizontal = 18.dp, vertical = 11.dp),
         contentAlignment = Alignment.Center
     ) {

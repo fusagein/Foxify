@@ -272,7 +272,7 @@ private fun BottomBar(current: Tab, onSelect: (Tab) -> Unit, bottomInset: androi
                         .weight(1f)
                         .clip(RoundedCornerShape(Fx.RSm))
                         .clickable(
-                            indication = null,
+                            indication = ripple(color = Fx.Text),
                             interactionSource = remember { MutableInteractionSource() }
                         ) { onSelect(tab) }
                         .padding(vertical = 6.dp),
