@@ -104,9 +104,12 @@ func main() {
 		// have to know which core it is packed with.
 		//
 		// gomobile appends the bound Go package's own name to -javapkg, so the value is
-		// the *parent*: -javapkg io.nekohasekai plus ./libbox yields
+		// the *parent*: -javapkg io.nekohasekai plus ./experimental/libbox yields
 		// io.nekohasekai.libbox. Passing the full name produces io.nekohasekai.libbox.libbox
 		// (and the flag itself is -javapkg; -java_package is not defined).
+		//
+		// The package must stay experimental/libbox: the top-level libbox package exports
+		// nothing bindable ("no exported names in the package").
 		"-javapkg", "io.nekohasekai",
 		// Without -v gomobile reports "exit status 1" and swallows the compiler's own
 		// message, which is the only thing worth reading when a bind fails.
@@ -116,7 +119,7 @@ func main() {
 		"-o", filepath.Join(outDir, "libbox.aar"),
 	}
 	args = append(args, tags...)
-	args = append(args, "./libbox")
+	args = append(args, "./experimental/libbox")
 
 	cmd := exec.Command(gomobile, args...)
 	cmd.Dir = *source
