@@ -126,8 +126,12 @@ jobs:
           rm -rf android/app/libs-foxify && mkdir -p android/app/libs-foxify
           go run ./android/build-libbox.go -source "$SRC" -out android/app/libs-foxify \
             -abis arm64-v8a,x86_64
-          unzip -l android/app/libs-foxify/libbox.aar | grep -q 'jni/arm64-v8a/libbox.so' \
-            || { echo "::error::the Foxify AAR has no arm64-v8a native library"; exit 1; }
+          # gomobile names the bind output libgojni.so; any .so under the ABI directory is
+          # the core, and the name is not fixed across gomobile versions.
+          for abi in arm64-v8a x86_64; do
+            unzip -l android/app/libs-foxify/libbox.aar | grep -qE "jni/$abi/.*\.so" \
+              || { echo "::error::the Foxify AAR has no native library for $abi"; exit 1; }
+          done
 
       - name: Prove which http-outbound shape each core accepts
         run: |
@@ -182,8 +186,8 @@ jobs:
             done
             [ -n "$abi" ] || { echo "::error::cannot tell the ABI of $base"; exit 1; }
             # The APK must actually contain the native core for its own ABI.
-            unzip -l "$apk" | grep -q "lib/$abi/libbox.so" \
-              || { echo "::error::$base is missing lib/$abi/libbox.so"; exit 1; }
+            unzip -l "$apk" | grep -qE "lib/$abi/.*\.so" \
+              || { echo "::error::$base is missing a native library for $abi"; exit 1; }
             flavour="play"
             case "$base" in *foxifyCore*) flavour="foxify" ;; esac
             cp "$apk" "dist/Foxify-4.1.0-$flavour-$abi.apk"

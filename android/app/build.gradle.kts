@@ -124,16 +124,6 @@ android {
         buildConfig = true
     }
 
-    /*
-     * Each flavour packs exactly one AAR, from its own directory. Keeping them apart is
-     * deliberate: two libbox.aar files on one classpath would be resolved by Gradle's
-     * ordering, i.e. by luck, and the app would report a core it is not running.
-     */
-    sourceSets {
-        getByName("play") { jniLibs.srcDirs("libs") }
-        getByName("foxifyCore") { jniLibs.srcDirs("libs-foxify") }
-    }
-
     packaging {
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}")
         jniLibs.useLegacyPackaging = false
