@@ -112,7 +112,16 @@ jobs:
           # so a 20-minute bind does not recompile from nothing on every push.
           export GOPATH="$RUNNER_TEMP/gopath" GOCACHE="$RUNNER_TEMP/gocache"
           export PATH="$GOPATH/bin:$PATH"
-          go install golang.org/x/mobile/cmd/gomobile@latest
+          # The tree replaces golang.org/x/mobile with github.com/sagernet/gomobile, and
+          # that fork is what its libbox is meant to be bound with. Installing upstream
+          # gomobile against this tree links and then fails with
+          # "invalid reference to os.checkPidfdOnce", which says nothing about the cause.
+          # Build the fork from the tree's own module graph; fall back to upstream only if
+          # the fork has no command package.
+          if ! (cd "$SRC" && go build -o "$GOPATH/bin/gomobile" github.com/sagernet/gomobile/cmd/gomobile); then
+            echo "the tree has no gomobile command; falling back to upstream"
+            go install golang.org/x/mobile/cmd/gomobile@latest
+          fi
           gomobile init
           rm -rf android/app/libs-foxify && mkdir -p android/app/libs-foxify
           go run ./android/build-libbox.go -source "$SRC" -out android/app/libs-foxify \

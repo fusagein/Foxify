@@ -84,6 +84,11 @@ func main() {
 	}
 
 	tags := []string{
+		// os.checkPidfdOnce is reached through a //go:linkname in the tree's dependencies;
+		// Go 1.23 and later reject that reference in a c-shared link unless the check is
+		// turned off, and the message ("invalid reference to os.checkPidfdOnce") does not
+		// mention the flag.
+		"-ldflags", "-checklinkname=0",
 		"-tags", "with_gvisor,with_quic,with_wireguard,with_utls",
 	}
 	args := []string{
