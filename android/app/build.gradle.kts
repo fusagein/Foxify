@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -45,7 +47,7 @@ android {
             if (!store.isNullOrBlank()) {
                 val file = layout.buildDirectory.file("foxify-keystore.jks").get().asFile
                 file.parentFile.mkdirs()
-                file.writeBytes(java.util.Base64.getDecoder().decode(store))
+                file.writeBytes(Base64.getDecoder().decode(store))
                 storeFile = file
                 storePassword = System.getenv("FOXIFY_KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("FOXIFY_KEY_ALIAS")
