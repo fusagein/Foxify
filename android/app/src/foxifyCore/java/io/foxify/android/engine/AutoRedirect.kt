@@ -27,10 +27,12 @@ class Platform(
     /**
      * Never reached while [usePlatformAutoRedirect] is false. It throws rather than
      * returning a session that pretends to exist, because a fake session would silently
-     * swallow every flow the core handed to it.
+     * swallow every flow the core handed to it. `options` is the core's own encoded
+     * AutoRedirectOptions blob, which the host is expected to decode with the platform's
+     * redirect helper — there is no such helper on Android.
      */
     override fun createAutoRedirect(
-        options: String,
+        options: ByteArray,
         handler: AutoRedirectHandler
     ): AutoRedirectSession =
         throw UnsupportedOperationException(
