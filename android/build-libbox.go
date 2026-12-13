@@ -56,8 +56,15 @@ func main() {
 		fail("no usable ABI in %q", *abis)
 	}
 
-	if err := os.MkdirAll(*out, 0o755); err != nil {
-		fail("create %s: %v", *out, err)
+	// gomobile resolves -o against the directory it runs in, which is the source tree, not
+	// the repository. An absolute path is the only way the AAR lands where the build
+	// expects it.
+	outDir, err := filepath.Abs(*out)
+	if err != nil {
+		fail("resolve %s: %v", *out, err)
+	}
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		fail("create %s: %v", outDir, err)
 	}
 
 	// gomobile bind needs the package path of libbox, from inside its own module.
@@ -98,7 +105,7 @@ func main() {
 		"-v",
 		"-target=" + strings.Join(targetList, ","),
 		"-androidapi", fmt.Sprint(*apiLevel),
-		"-o", filepath.Join(*out, "libbox.aar"),
+		"-o", filepath.Join(outDir, "libbox.aar"),
 	}
 	args = append(args, tags...)
 	args = append(args, "./experimental/libbox")
@@ -116,7 +123,7 @@ func main() {
 			"before the AAR is usable.", err)
 	}
 
-	aar := filepath.Join(*out, "libbox.aar")
+	aar := filepath.Join(outDir, "libbox.aar")
 	info, err := os.Stat(aar)
 	if err != nil {
 		fail("libbox.aar was reported built but is missing: %v", err)
@@ -125,7 +132,7 @@ func main() {
 	if info.Size() < 20*1024*1024 {
 		fail("libbox.aar is only %d bytes; the bind produced a stub, not the core", info.Size())
 	}
-	fmt.Printf("libbox.aar: %d bytes in %s\n", info.Size(), *out)
+	fmt.Printf("libbox.aar: %d bytes in %s\n", info.Size(), outDir)
 }
 
 func fail(format string, args ...any) {
