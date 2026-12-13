@@ -103,7 +103,10 @@ func main() {
 		// Same package as the published AAR, so the Kotlin does not have to know which
 		// core it is talking to. Discovered the hard way: without this the classes are
 		// emitted as `libbox.*` and every `io.nekohasekai.libbox` import fails.
-		"-java_package", "io.nekohasekai.libbox",
+		//
+		// The flag is -javapkg (no underscore); -java_package is not defined and gomobile
+		// answers with "flag provided but not defined".
+		"-javapkg", "io.nekohasekai.libbox",
 		// Without -v gomobile reports "exit status 1" and swallows the compiler's own
 		// message, which is the only thing worth reading when a bind fails.
 		"-v",
