@@ -21,9 +21,13 @@ concurrency:
 jobs:
   build:
     name: Build and sign
-    # The user's dedicated runner: the core bind needs the NDK and about 20 minutes of
-    # CPU, which is exactly the work that must not happen on anyone's machine.
-    runs-on: [self-hosted, sengi.run]
+    # The user's dedicated runner (sengi.run): the core bind needs the NDK and about
+    # twenty minutes of CPU, which is exactly the work that must not happen on a laptop.
+    #
+    # These are the labels every self-hosted Linux x64 runner carries automatically, so
+    # the job matches by label rather than by runner name — `runs-on` never matches a
+    # name. To pin the exact machine, add a custom label to it and add it here.
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 120
 
     steps:
