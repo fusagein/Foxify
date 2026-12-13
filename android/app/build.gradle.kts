@@ -103,7 +103,13 @@ android {
         abi {
             isEnable = true
             reset()
-            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            /*
+             * arm64-v8a covers every phone from about 2017 on; x86_64 is the emulator.
+             * armeabi-v7a is deliberately absent: the Foxify core does not bind for
+             * 32-bit ARM (gomobile fails compiling ./gobind), and publishing a 32-bit
+             * APK that cannot be built or tested would be worse than saying so.
+             */
+            include("arm64-v8a", "x86_64")
             isUniversalApk = false
         }
     }

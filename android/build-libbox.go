@@ -28,7 +28,7 @@ import (
 func main() {
 	source := flag.String("source", "", "path to the sing-box source tree")
 	out := flag.String("out", "", "directory to write libbox.aar into")
-	abis := flag.String("abis", "arm64-v8a,armeabi-v7a,x86_64", "comma separated GOARCH list")
+	abis := flag.String("abis", "arm64-v8a,x86_64", "comma separated ABI list")
 	apiLevel := flag.Int("api", 23, "minimum Android API for the bind")
 	flag.Parse()
 
@@ -88,6 +88,9 @@ func main() {
 	}
 	args := []string{
 		"bind",
+		// Without -v gomobile reports "exit status 1" and swallows the compiler's own
+		// message, which is the only thing worth reading when a bind fails.
+		"-v",
 		"-target=" + strings.Join(targetList, ","),
 		"-androidapi", fmt.Sprint(*apiLevel),
 		"-o", filepath.Join(*out, "libbox.aar"),

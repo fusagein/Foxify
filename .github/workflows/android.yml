@@ -115,7 +115,8 @@ jobs:
           go install golang.org/x/mobile/cmd/gomobile@latest
           gomobile init
           rm -rf android/app/libs-foxify && mkdir -p android/app/libs-foxify
-          go run ./android/build-libbox.go -source "$SRC" -out android/app/libs-foxify
+          go run ./android/build-libbox.go -source "$SRC" -out android/app/libs-foxify \
+            -abis arm64-v8a,x86_64
           unzip -l android/app/libs-foxify/libbox.aar | grep -q 'jni/arm64-v8a/libbox.so' \
             || { echo "::error::the Foxify AAR has no arm64-v8a native library"; exit 1; }
 
@@ -167,7 +168,7 @@ jobs:
           for apk in app/build/outputs/apk/release/*.apk; do
             base=$(basename "$apk" .apk)
             abi=""
-            for candidate in arm64-v8a armeabi-v7a x86_64; do
+            for candidate in arm64-v8a x86_64; do
               case "$base" in *"$candidate"*) abi="$candidate" ;; esac
             done
             [ -n "$abi" ] || { echo "::error::cannot tell the ABI of $base"; exit 1; }
@@ -180,7 +181,7 @@ jobs:
           done
           count=$(ls -1 dist/*.apk | wc -l)
           echo "built $count APKs"
-          [ "$count" -eq 6 ] || { echo "::error::expected 6 APKs (2 cores x 3 ABIs), got $count"; exit 1; }
+          [ "$count" -eq 4 ] || { echo "::error::expected 4 APKs (2 cores x 2 ABIs), got $count"; exit 1; }
           ls -lh dist
 
       - name: Report the signing key and version
@@ -218,8 +219,9 @@ jobs:
           body: |
             Native Android client for Firefox VPN — Kotlin and Jetpack Compose, no WebView.
 
-            **Install** the `arm64-v8a` APK on any phone from the last eight years.
-            `armeabi-v7a` is for older 32-bit devices, `x86_64` for emulators.
+            **Install** the `foxify-arm64-v8a` APK on any phone from the last eight years.
+            `x86_64` is for emulators. 32-bit ARM is not published: the core does not bind
+            for it.
 
             Signed with a build key generated in CI. Android will warn about an unknown
             developer the first time; that is expected for a sideloaded app.
