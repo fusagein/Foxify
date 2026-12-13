@@ -129,6 +129,7 @@ fun ripple(color: Color): IndicationNodeFactory = androidx.compose.material3.rip
     color = color.copy(alpha = 0.22f)
 )
 
+@Composable
 fun GhostButton(
     text: String,
     onClick: () -> Unit,
