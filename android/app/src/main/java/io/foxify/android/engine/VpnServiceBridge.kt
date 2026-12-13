@@ -144,8 +144,7 @@ object VpnServiceBridge {
         }
         val snapshot = list.joinToString("; ") { iface ->
             "${iface.name}#${iface.index} mtu=${iface.mtu} " +
-                iface.addresses.joinToString(",", "[", "]") +
-                " via " + iface.prefixes.joinToString(",", "[", "]")
+                iface.addresses.joinToString(",", "[", "]")
         }
         if (snapshot != lastSnapshot) {
             lastSnapshot = snapshot
@@ -194,8 +193,13 @@ object VpnServiceBridge {
             // 1280, not 1500: shrinking a wrong MTU is harmless, advertising more than the
             // path carries is not.
             mtu = runCatching { iface.mtu }.getOrDefault(1280).coerceIn(576, 65535)
-            this.addresses = StringList(addresses)
-            this.prefixes = StringList(prefixes)
+            /*
+             * One list, both forms. The core binds with entries that are plain addresses
+             * and installs routes from entries that carry a prefix; it cannot ask for
+             * them separately, and reporting only prefixes — which is what this did —
+             * left it without a single bindable address.
+             */
+            this.addresses = StringList(addresses + prefixes)
             flags = runCatching { (if (iface.isUp) 1 else 0) or (if (iface.isLoopback) 8 else 0) }
                 .getOrDefault(1)
             type = when {
