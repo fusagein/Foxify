@@ -122,7 +122,7 @@ object TunnelProof {
                 val body = if (code in 200..299) {
                     connection.inputStream.bufferedReader().use { it.readText() }
                 } else ""
-                val ip = Regex("\\"ip\\"\\s*:\\s*\\"([^\\"]+)\\"").find(body)?.groupValues?.get(1)
+                val ip = Regex("\"ip\"\\s*:\\s*\"([^\"]+)\"").find(body)?.groupValues?.get(1)
                 if (ip != null) Result(true, "the core proxied a request; exit address $ip")
                 else Result(false, "the core answered $code without an exit address")
             } finally {

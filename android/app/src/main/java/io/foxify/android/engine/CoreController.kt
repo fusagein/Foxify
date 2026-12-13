@@ -7,6 +7,7 @@ import io.foxify.android.data.Settings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * Process-wide tunnel controller.
@@ -40,6 +41,9 @@ object CoreController {
 
     private val _error = MutableStateFlow("")
     val error: StateFlow<String> = _error.asStateFlow()
+
+    /** How many lines the Diagnostics list keeps. */
+    private const val LOG_LIMIT = 600
 
     private val _logs = MutableStateFlow<List<String>>(emptyList())
     val logs: StateFlow<List<String>> = _logs.asStateFlow()
@@ -254,10 +258,13 @@ object CoreController {
  * the only record. When the tunnel came up and carried nothing, the interesting lines —
  * what the core said while it was parsing the document and dialling the edge — were
  * already gone by the time anyone looked. Here nothing is sampled away: the ring holds
- * [LOG_LIMIT] lines and every one of them carries a wall-clock time and a source, and
+ * [LogBook.CAPACITY] lines and every one of them carries a wall-clock time and a source, and
  * the whole ring can be written to a file or shared without a debugger.
  */
 object LogBook {
+
+    /** How many lines the book keeps; a ring in memory, well under a megabyte. */
+    const val CAPACITY = 2000
 
     enum class Source { APP, CORE, NETWORK, PROBE }
 
@@ -279,15 +286,13 @@ object LogBook {
         }
     }
 
-    const val LOG_LIMIT = 2000
-
     private val _lines = MutableStateFlow<List<Line>>(emptyList())
     val lines: StateFlow<List<Line>> = _lines.asStateFlow()
 
     fun record(source: Source, level: String, message: String) {
         if (message.isBlank()) return
         val line = Line(System.currentTimeMillis(), source, level, message)
-        _lines.update { current -> (current + line).takeLast(LOG_LIMIT) }
+        _lines.update { current -> (current + line).takeLast(CAPACITY) }
     }
 
     fun app(message: String, level: String = "info") = record(Source.APP, level, message)
