@@ -149,7 +149,7 @@ object VpnServiceBridge {
         if (index <= 0) return null
         val addresses = runCatching {
             iface.interfaceAddresses.mapNotNull { known ->
-                prefixOf(known.address, known.networkPrefixLength)
+                prefixOf(known.address, known.networkPrefixLength.toInt())
             }
         }.getOrDefault(emptyList())
         // An interface with no address the core can parse is useless to it and, worse,
@@ -207,14 +207,15 @@ object VpnServiceBridge {
     }
 
     // connectionInfo has been deprecated since S; the core only needs the SSID/BSSID and
-    // there is no public replacement, so the deprecation is silenced once, here.
+    // there is no public replacement, so the deprecation warning is expected here.
     fun readWIFIState(context: Context): WIFIState {
         val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-        return runCatching {
-            val info = wifi?.connectionInfo
-            // gomobile exposes these as getSSID()/getBSSID(), i.e. the ssid/bssid properties.
-            WIFIState(info?.ssid?.trim('"') ?: "", info?.bssid ?: "")
-        }.getOrDefault(RunCatching { WIFIState("", "") }.getOrNull()!!)
+        val info = runCatching { wifi?.connectionInfo }.getOrNull()
+        // gomobile exposes these as getSSID()/getBSSID(), i.e. the ssid/bssid properties.
+        return WIFIState(
+            info?.ssid?.trim('"') ?: "",
+            info?.bssid ?: ""
+        )
     }
 
     /**
