@@ -74,12 +74,35 @@ jobs:
           unzip -l app/libs/libbox.aar | grep -q 'classes.jar' \
             || { echo "::error::libbox.aar has no classes.jar"; exit 1; }
 
+      # ---------------------------------------------------------------------
+      # The bind below is the only slow thing in this workflow: compiling the whole
+      # sing-box tree through gomobile takes ten to fifteen minutes. Its output depends
+      # on exactly two things — the driver script and the core source archive — so it is
+      # cached on those, and every step that exists only to produce it is skipped when the
+      # cache hits. A push that touches Kotlin therefore reaches "Build release APKs" in
+      # about a minute, and a push that changes build-libbox.go pays for a real bind once.
+      # ---------------------------------------------------------------------
+      - name: Restore the bound core (skips the bind when nothing changed)
+        id: core
+        uses: actions/cache@v4
+        with:
+          path: |
+            android/app/libs-foxify
+            ${{ runner.temp }}/gopath
+            ${{ runner.temp }}/gocache
+          # Keyed on the driver script only. Editing this workflow (a step name, a
+          # message) must not throw away a fifteen-minute bind; changing which core is
+          # bound means editing build-libbox.go, which does.
+          key: foxify-aar-v3-${{ hashFiles('android/build-libbox.go') }}
+
       - name: Set up Go for the core bind
+        if: steps.core.outputs.cache-hit != 'true'
         uses: actions/setup-go@v5
         with:
           go-version: "1.25.5"
 
       - name: Set up the Android NDK for gomobile
+        if: steps.core.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           if [ -n "${ANDROID_NDK_HOME:-}" ] && [ -d "${ANDROID_NDK_HOME}" ]; then
@@ -94,6 +117,7 @@ jobs:
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
 
       - name: Build the Foxify core for Android (libbox AAR)
+        if: steps.core.outputs.cache-hit != 'true'
         env:
           GO_VERSION: "1.25.5"
         run: |
@@ -128,7 +152,7 @@ jobs:
             -abis arm64-v8a,x86_64
           # gomobile names the bind output libgojni.so; any .so under the ABI directory is
           # the core, and the name is not fixed across gomobile versions.
-          # The Kotlin imports io.nekohasekai.libbox; a bind without -java_package emits
+          # The Kotlin imports io.nekohasekai.libbox; a bind without -javapkg emits
           # libbox.* and every import fails with a message that names no cause.
           rm -rf /tmp/aarcheck && mkdir -p /tmp/aarcheck
           unzip -q -o android/app/libs-foxify/libbox.aar classes.jar -d /tmp/aarcheck
@@ -139,9 +163,15 @@ jobs:
               || { echo "::error::the Foxify AAR has no native library for $abi"; exit 1; }
           done
 
-      - name: Prove which http-outbound shape each core accepts
+      - name: Prove the core is the right shape (cached or freshly bound)
         run: |
           set -euo pipefail
+          unzip -l android/app/libs-foxify/libbox.aar | grep -q 'classes.jar' \
+            || { echo "::error::the cached core has no classes.jar"; exit 1; }
+          for abi in arm64-v8a x86_64; do
+            unzip -l android/app/libs-foxify/libbox.aar | grep -qE "jni/$abi/.*\.so" \
+              || { echo "::error::the core has no native library for $abi"; exit 1; }
+          done
           # A core that accepts neither shape cannot carry traffic, and the difference is
           # invisible from the UI: HTTP/1.1 CONNECT gets a 400 from an HTTP/2-only edge.
           python3 scripts/probe-core-config.py --aar android/app/libs-foxify/libbox.aar
@@ -152,6 +182,7 @@ jobs:
             || { echo "::error::the Foxify core was not built; refusing to publish"; exit 1; }
 
       - name: Validate the tunnel config against the real core
+        # Independent of the bind: this runs the upstream binary, not the AAR.
         run: |
           set -euo pipefail
           # Libbox.checkConfig only proves the document decodes; this starts the same
@@ -174,7 +205,7 @@ jobs:
           FOXIFY_KEY_PASSWORD: ${{ secrets.FOXIFY_KEY_PASSWORD }}
         run: |
           # versionCode is the run number, so an APK is always an upgrade from the last one.
-          gradle --no-daemon :app:assembleRelease --stacktrace \
+          gradle --no-daemon --build-cache :app:assembleRelease --stacktrace \
             -PversionCode=${{ github.run_number }} \
             -PversionName=4.1.0.${{ github.run_number }}
 
