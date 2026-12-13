@@ -125,10 +125,17 @@ android {
      * into the wrong file.
      */
     applicationVariants.all {
-        val abi = filters.find { it.filterType == "ABI" }?.identifier.orEmpty()
+        val variantFlavour = flavorName
+        val variantVersion = versionName
         outputs.all {
-            (this as com.android.build.gradle.internal.api.BaseVariantOutputImpl).outputFileName =
-                "Foxify-${versionName}-${flavorName}-$abi.apk"
+            // `filters` belongs to the output, not to the variant: the ABI split puts
+            // exactly one ABI filter here, and that identifier is the directory name
+            // Gradle itself uses (arm64-v8a, x86_64).
+            val outputAbi = filters.firstOrNull {
+                it.filterType == com.android.build.api.variant.FilterConfiguration.FilterType.ABI
+            }?.identifier ?: "universal"
+            (this as com.android.build.gradle.internal.api.BaseVariantOutputImpl)
+                .outputFileName = "Foxify-$variantVersion-$variantFlavour-$outputAbi.apk"
         }
     }
 
