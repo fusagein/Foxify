@@ -70,6 +70,7 @@ sealed interface Route {
 fun Shell(
     modifier: Modifier = Modifier,
     onCopyLogs: () -> Unit = {},
+    onSaveLogs: () -> Unit = {},
     onClearCrash: () -> Unit = {}
 ) {
     val vm: FoxifyViewModel = viewModel()
@@ -185,6 +186,7 @@ fun Shell(
                         state = state,
                         onRefresh = { vm.loadDirectory() },
                         onCopyLogs = onCopyLogs,
+                        onSaveLogs = onSaveLogs,
                         onClearCrash = onClearCrash
                     )
                     Route.About -> AboutScreen(state = state, onCopyLogs = onCopyLogs)

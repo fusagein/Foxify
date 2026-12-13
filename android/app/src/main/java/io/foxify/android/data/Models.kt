@@ -19,7 +19,9 @@ data class Settings(
     val meteredConnections: Boolean = false,
     val favoriteCountries: String = "",
     val splitBlocked: String = "",
-    val userAgent: String = "MozillaVPN/2.24.0 (sys:android)"
+    val userAgent: String = "MozillaVPN/2.24.0 (sys:android)",
+    /** Local proxy port (127.0.0.1). Used by excluded apps and by the in-app proof. */
+    val mixedPort: Int = 1080
 )
 
 @Serializable

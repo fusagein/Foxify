@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.IO;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -62,6 +63,53 @@ public partial class SettingsView : UserControl
     }
 
     private void OnRepair(object? sender, RoutedEventArgs e) => Vm?.Engine.RepairNetwork();
+
+    /// <summary>
+    /// One click from "proxy" to "whole machine", with the elevation path built in.
+    /// </summary>
+    private void OnFullTunnel(object? sender, RoutedEventArgs e)
+    {
+        if (Vm is not { } vm) return;
+        var want = !vm.SettingsDraft.TunEnabled;
+        if (!vm.Engine.TrySetTunnelMode(want))
+        {
+            // The engine logged why. Offer the only action that can change it, and leave
+            // the stored settings alone so nothing half-applied survives a restart.
+            vm.LoadSettingsDraft();
+            Sync();
+            return;
+        }
+        vm.LoadSettingsDraft();
+        Sync();
+    }
+
+    private void OnRelaunchElevated(object? sender, RoutedEventArgs e)
+    {
+        if (Vm is not { } vm) return;
+        if (vm.Engine.RelaunchElevated())
+        {
+            // The elevated copy is starting; the UAC prompt is the only thing left.
+            (Avalonia.Application.Current?.ApplicationLifetime as
+                Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.Shutdown();
+        }
+    }
+
+    private async void OnSaveLog(object? sender, RoutedEventArgs e)
+    {
+        if (Vm is not { } vm) return;
+        var dir = Path.Combine(vm.Engine.Store.DataDir, "logs");
+        Directory.CreateDirectory(dir);
+        var file = Path.Combine(dir, $"foxify-{DateTime.Now:yyyyMMdd-HHmmss}.log");
+        try
+        {
+            await File.WriteAllTextAsync(file, vm.Engine.DumpLog());
+            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{file}\"") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            vm.Engine.AddLog("error", "Could not write the log file: " + ex.Message);
+        }
+    }
 
     private void OnDiagnostics(object? sender, RoutedEventArgs e)
     {

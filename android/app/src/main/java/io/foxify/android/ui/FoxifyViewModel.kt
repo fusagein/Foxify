@@ -51,6 +51,8 @@ data class UiState(
     val needsCode: Boolean = false,
     val codeMethod: String = "",
     val stats: CoreController.Stats = CoreController.Stats(),
+    /** What the core itself proved: the exit address it reached through its own proxy. */
+    val proof: String = "",
     val sessionStart: Long = 0,
     val quotaUnlimited: Boolean = false,
     val quotaLeft: Long = 0,
@@ -196,6 +198,9 @@ class FoxifyViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             CoreController.logs.collect { logs -> _state.update { it.copy(logs = logs) } }
+        }
+        viewModelScope.launch {
+            CoreController.proof.collect { proof -> _state.update { it.copy(proof = proof) } }
         }
     }
 

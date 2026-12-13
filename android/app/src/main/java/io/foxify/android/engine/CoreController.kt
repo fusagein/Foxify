@@ -50,7 +50,8 @@ object CoreController {
 
     fun onChannel(state: String) {
         _channel.value = state
-        _logs.value = (_logs.value + "command channel: $state").takeLast(300)
+        _logs.value = (_logs.value + "command channel: $state").takeLast(LOG_LIMIT)
+        LogBook.app("command channel: $state")
     }
 
     @Volatile
@@ -72,6 +73,7 @@ object CoreController {
     fun onCoreStarted() {
         _phase.value = Phase.Connected
         _error.value = ""
+        LogBook.app("tunnel interface is up; the core accepted the document")
     }
 
     /**
@@ -84,10 +86,25 @@ object CoreController {
     fun onNoTraffic(detail: String) {
         _phase.value = Phase.NoTraffic
         _error.value = "The tunnel is up but no traffic passes: $detail"
-        _logs.value = (_logs.value + "probe failed: $detail").takeLast(300)
+        _logs.value = (_logs.value + "probe failed: $detail").takeLast(LOG_LIMIT)
+        LogBook.probe("no traffic: $detail", "warn")
     }
 
     /** Called when a later probe succeeds, so the state can recover on its own. */
+    /**
+     * The core carried a request of its own, proved through its mixed inbound.
+     *
+     * Kept next to the exit address because it is the other half of the same question —
+     * "is this tunnel real?" — and the Diagnostics page shows both.
+     */
+    fun onTunnelProven(detail: String) {
+        _proof.value = detail
+        LogBook.probe(detail)
+    }
+
+    private val _proof = MutableStateFlow("")
+    val proof: StateFlow<String> = _proof.asStateFlow()
+
     fun onTrafficRestored() {
         if (_phase.value == Phase.NoTraffic) {
             _phase.value = Phase.Connected
@@ -98,12 +115,14 @@ object CoreController {
     fun onCoreStopped() {
         if (_phase.value != Phase.Error && _phase.value != Phase.NoTraffic) _phase.value = Phase.Idle
         _stats.value = Stats()
+        _proof.value = ""
     }
 
     fun onCoreFailed(message: String) {
         _phase.value = Phase.Error
         _error.value = message
-        _logs.value = (_logs.value + message).takeLast(300)
+        _logs.value = (_logs.value + message).takeLast(LOG_LIMIT)
+        LogBook.app(message, "error")
     }
 
     fun onPermissionRevoked() {
@@ -112,7 +131,8 @@ object CoreController {
     }
 
     fun onDebug(message: String) {
-        _logs.value = (_logs.value + message).takeLast(300)
+        _logs.value = (_logs.value + message).takeLast(LOG_LIMIT)
+        LogBook.app(message)
     }
 
     /**
@@ -125,7 +145,8 @@ object CoreController {
     fun onCoreLog(level: String, message: String) {
         // A status message arrives once a second; it would push the interesting lines out.
         if (message.startsWith("status:") || message.startsWith("uplink")) return
-        _logs.value = (_logs.value + "$level $message").takeLast(300)
+        _logs.value = (_logs.value + "$level $message").takeLast(LOG_LIMIT)
+        LogBook.core(level, message)
     }
 
     fun updateStats(stats: Stats) {
@@ -212,6 +233,7 @@ object CoreController {
             putExtra(FoxifyVpnService.EXTRA_IPV6, settings.ipv6)
             putExtra(FoxifyVpnService.EXTRA_BYPASS_LAN, settings.bypassLan)
             putExtra(FoxifyVpnService.EXTRA_METERED, settings.meteredConnections)
+            putExtra(FoxifyVpnService.EXTRA_MIXED_PORT, settings.mixedPort)
         }
         try {
             context.startForegroundService(intent)
@@ -222,5 +244,72 @@ object CoreController {
                 "Android refused to start the tunnel service: ${ex.javaClass.simpleName}: ${ex.message}"
             )
         }
+    }
+}
+
+/**
+ * Every line Foxify and its core produce, with the time and the order it happened.
+ *
+ * Why this exists: the list above is what the Diagnostics page draws, and it used to be
+ * the only record. When the tunnel came up and carried nothing, the interesting lines —
+ * what the core said while it was parsing the document and dialling the edge — were
+ * already gone by the time anyone looked. Here nothing is sampled away: the ring holds
+ * [LOG_LIMIT] lines and every one of them carries a wall-clock time and a source, and
+ * the whole ring can be written to a file or shared without a debugger.
+ */
+object LogBook {
+
+    enum class Source { APP, CORE, NETWORK, PROBE }
+
+    data class Line(
+        val at: Long,
+        val source: Source,
+        val level: String,
+        val message: String
+    ) {
+        /** `21:04:31.282  CORE   INFO  outbound/http[proxy-out]: connected` */
+        fun render(): String {
+            val stamp = java.time.format.DateTimeFormatter
+                .ofPattern("HH:mm:ss.SSS")
+                .withZone(java.time.ZoneId.systemDefault())
+                .format(java.time.Instant.ofEpochMilli(at))
+            val src = source.name.padEnd(7)
+            val lvl = level.uppercase().padEnd(5)
+            return "$stamp  $src $lvl $message"
+        }
+    }
+
+    const val LOG_LIMIT = 2000
+
+    private val _lines = MutableStateFlow<List<Line>>(emptyList())
+    val lines: StateFlow<List<Line>> = _lines.asStateFlow()
+
+    fun record(source: Source, level: String, message: String) {
+        if (message.isBlank()) return
+        val line = Line(System.currentTimeMillis(), source, level, message)
+        _lines.update { current -> (current + line).takeLast(LOG_LIMIT) }
+    }
+
+    fun app(message: String, level: String = "info") = record(Source.APP, level, message)
+    fun core(level: String, message: String) = record(Source.CORE, level, message)
+    fun net(message: String, level: String = "info") = record(Source.NETWORK, level, message)
+    fun probe(message: String, level: String = "info") = record(Source.PROBE, level, message)
+
+    fun clear() {
+        _lines.value = emptyList()
+    }
+
+    /** Everything, oldest first, as the text a user can paste or share. */
+    fun dump(): String {
+        val header = StringBuilder()
+        header.appendLine("# Foxify Android log")
+        header.appendLine("# built  " + BuildVersion.fullOrUnknown())
+        header.appendLine("# device " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL +
+            " / Android " + android.os.Build.VERSION.RELEASE + " (API " + android.os.Build.VERSION.SDK_INT + ")")
+        header.appendLine("# core   " + SingBox.version + " / " + SingBox.protocol)
+        header.appendLine("# lines  " + _lines.value.size)
+        header.appendLine()
+        _lines.value.forEach { header.appendLine(it.render()) }
+        return header.toString()
     }
 }

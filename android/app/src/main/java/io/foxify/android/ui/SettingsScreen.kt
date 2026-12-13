@@ -124,6 +124,7 @@ fun SettingsScreen(
         Surface(Modifier.fillMaxWidth(), color = Fx.Surface, radius = Fx.RMd) {
             Column {
                 MtuRow(state.settings) { value -> onUpdate { it.copy(mtu = value) } }
+                MixedPortRow(state.settings) { value -> onUpdate { it.copy(mixedPort = value) } }
                 Divider(inset = 14.dp)
                 Column(Modifier.padding(14.dp)) {
                     Text("DNS", style = FxType.Body)
@@ -302,6 +303,65 @@ private fun MtuRow(settings: Settings, onMtu: (Int) -> Unit) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("${settings.mtu}", style = FxType.Mono.copy(fontSize = 12.sp))
+                TablerIcon(Tabler.ChevronRight, size = 14.dp, tint = Fx.Text3)
+            }
+        }
+    }
+}
+
+/**
+ * The local proxy port.
+ *
+ * It is not a cosmetic field: the mixed inbound listens here, an application excluded
+ * from split tunnelling gets out through it, and the app's own proof drives one request
+ * through it to prove the core is really carrying traffic. A port already in use is
+ * caught by the core's own validation and shown as an error instead of silently binding
+ * somewhere else.
+ */
+@Composable
+private fun MixedPortRow(settings: Settings, onPort: (Int) -> Unit) {
+    var editing by remember { mutableStateOf(false) }
+    var draft by remember(settings.mixedPort) { mutableStateOf(settings.mixedPort.toString()) }
+    SettingRow("Local proxy port", "127.0.0.1, for apps you exclude from the tunnel") {
+        if (editing) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .width(62.dp)
+                        .height(30.dp)
+                        .clip(RoundedCornerShape(Fx.RSm))
+                        .background(Fx.Inset)
+                        .border(1.dp, Fx.Line, RoundedCornerShape(Fx.RSm))
+                        .padding(horizontal = 8.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    BasicTextField(
+                        value = draft,
+                        onValueChange = { text -> draft = text.filter(Char::isDigit).take(5) },
+                        singleLine = true,
+                        textStyle = FxType.Mono.copy(fontSize = 12.sp),
+                        cursorBrush = SolidColor(Fx.Accent)
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    "Save",
+                    style = FxType.Dim.copy(color = Fx.AccentSoft),
+                    modifier = Modifier.clickable {
+                        val parsed = draft.toIntOrNull()
+                        if (parsed != null && parsed in 1024..65535) {
+                            onPort(parsed)
+                            editing = false
+                        }
+                    }
+                )
+            }
+        } else {
+            Row(
+                Modifier.clickable { editing = true },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("${settings.mixedPort}", style = FxType.Mono.copy(fontSize = 12.sp))
                 TablerIcon(Tabler.ChevronRight, size = 14.dp, tint = Fx.Text3)
             }
         }

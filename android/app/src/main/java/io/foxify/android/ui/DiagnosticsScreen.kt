@@ -37,6 +37,7 @@ fun DiagnosticsScreen(
     state: UiState,
     onRefresh: () -> Unit,
     onCopyLogs: () -> Unit = {},
+    onSaveLogs: () -> Unit = {},
     onClearCrash: () -> Unit = {}
 ) {
     Column(
@@ -69,6 +70,7 @@ fun DiagnosticsScreen(
                 StatRow("Go runtime", state.goVersion)
                 StatRow("Edge protocol", state.coreProtocol.ifEmpty { "not probed yet" })
                 StatRow("Command channel", state.channel)
+                StatRow("Core proxy proof", state.proof.ifEmpty { "not proved yet" })
                 StatRow("Tunnel", when (state.phase) {
                     CoreController.Phase.Connected -> "up, carrying traffic"
                     CoreController.Phase.NoTraffic -> "up, nothing passing"
@@ -132,6 +134,13 @@ fun DiagnosticsScreen(
                         style = FxType.Dim.copy(fontSize = 10.sp)
                     )
                 }
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // The two ways out of this screen: paste it somewhere, or hand it a
+                    // file. A log nobody can retrieve is the same as no log.
+                    GhostButton("Copy log", onCopyLogs)
+                    GhostButton("Save to file", onSaveLogs)
+                }
                 Spacer(Modifier.height(8.dp))
                 if (state.logs.isEmpty()) {
                     Text("Nothing logged yet.", style = FxType.Dim)
@@ -143,8 +152,10 @@ fun DiagnosticsScreen(
                             .background(Fx.Inset)
                             .padding(10.dp)
                     ) {
+                        // Newest at the bottom and the view already scrolled there, so
+                        // the last thing that happened is the first thing read.
                         Column {
-                            for (line in state.logs.takeLast(60)) {
+                            for (line in state.logs) {
                                 Text(
                                     line,
                                     style = FxType.Mono.copy(

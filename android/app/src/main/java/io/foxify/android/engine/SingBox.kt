@@ -100,7 +100,14 @@ object SingBox {
             fixAndroidStack = true
             commandServerListenPort = COMMAND_PORT
             commandServerSecret = COMMAND_SECRET
-            logMaxLines = 300
+            /*
+             * 300 was too small to be useful: the lines that explain a failure are the
+             * ones the core writes while it parses the document, and by the time the user
+             * opens Diagnostics they had rolled out of the ring. This is a ring in
+             * memory, a few hundred kilobytes at most, and it is the difference between
+             * "it does not work" and a sentence naming the reason.
+             */
+            logMaxLines = 4000
             // Crash reports stay local; nothing is uploaded.
             debug = false
             // The file name the core uses for its own stderr. A Go panic writes its

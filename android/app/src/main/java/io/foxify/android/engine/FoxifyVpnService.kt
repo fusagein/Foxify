@@ -54,6 +54,7 @@ class FoxifyVpnService : VpnService() {
         const val EXTRA_IPV6 = "ipv6"
         const val EXTRA_BYPASS_LAN = "bypassLan"
         const val EXTRA_METERED = "metered"
+        const val EXTRA_MIXED_PORT = "mixedPort"
         private const val CHANNEL_ID = "foxify-tunnel"
         private const val NOTIFICATION_SERVICE_ID = 0x4602
 
@@ -74,6 +75,8 @@ class FoxifyVpnService : VpnService() {
     private var pendingIpv6: Boolean = true
     private var pendingBypassLan: Boolean = true
     private var pendingMetered: Boolean = false
+    /** The core's local proxy port, kept so the proof can drive a request through it. */
+    private var pendingMixedPort: Int = 1080
     private var lastConfig: String? = null
     private var client: CommandClient? = null
 
@@ -110,6 +113,7 @@ class FoxifyVpnService : VpnService() {
                 pendingIpv6 = intent?.getBooleanExtra(EXTRA_IPV6, true) ?: true
                 pendingBypassLan = intent?.getBooleanExtra(EXTRA_BYPASS_LAN, true) ?: true
                 pendingMetered = intent?.getBooleanExtra(EXTRA_METERED, false) ?: false
+                pendingMixedPort = intent?.getIntExtra(EXTRA_MIXED_PORT, 1080) ?: 1080
                 if (config.isNullOrBlank()) {
                     stopSelf()
                     return START_NOT_STICKY
@@ -212,7 +216,21 @@ class FoxifyVpnService : VpnService() {
                     "probe ${attempt + 1}/$PROBE_ATTEMPTS: dns=${result.dns} " +
                         "tcp=${result.tls} https=${result.https} (${result.detail})"
                 )
-                if (result.working) {
+                /*
+                 * The device succeeding is not the same as the core working, so the core
+                 * is asked separately: one request through its own mixed inbound. A
+                 * working device probe with a failing core probe means the tunnel is fine
+                 * for Foxify and broken for everything else — exactly the case that looks
+                 * green and carries nothing.
+                 */
+                val proof = TunnelProof.run(pendingMixedPort)
+                if (proof.ok) {
+                    CoreController.onTunnelProven(proof.detail)
+                } else {
+                    CoreController.onDebug("core proxy probe failed: ${proof.detail}")
+                    LogBook.probe("mixed-in probe failed: ${proof.detail}", "warn")
+                }
+                if (result.working && proof.ok) {
                     CoreController.onTrafficRestored()
                     return@launch
                 }
@@ -255,12 +273,12 @@ class FoxifyVpnService : VpnService() {
 
         // Addresses. IPv6 is optional: when it is off there is no v6 address, no v6 DNS
         // and no ::/0 route, so v6 traffic leaves the device instead of hanging.
-        safely("add v4 address") { builder.addAddress("172.19.0.1", 30) }
-        safely("add v4 dns") { builder.addDnsServer("172.19.0.2") }
+        safely("add v4 address") { builder.addAddress(CoreConfig.TUN_V4_ADDRESS, 30) }
+        safely("add v4 dns") { builder.addDnsServer(CoreConfig.TUN_V4_DNS) }
         safely("route v4") { builder.addRoute("0.0.0.0", 0) }
         if (pendingIpv6) {
-            safely("add v6 address") { builder.addAddress("fdfe:dcba:9876::1", 126) }
-            safely("add v6 dns") { builder.addDnsServer("fdfe:dcba:9876::2") }
+            safely("add v6 address") { builder.addAddress(CoreConfig.TUN_V6_ADDRESS, 126) }
+            safely("add v6 dns") { builder.addDnsServer(CoreConfig.TUN_V6_DNS) }
             safely("route v6") { builder.addRoute("::", 0) }
         }
 

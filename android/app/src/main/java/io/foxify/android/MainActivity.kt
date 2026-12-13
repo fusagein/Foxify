@@ -40,6 +40,7 @@ class MainActivity : ComponentActivity() {
             Shell(
                 modifier = Modifier.fillMaxSize().background(Fx.Bg),
                 onCopyLogs = { copyToClipboard(reportText()) },
+                onSaveLogs = { saveLogFile() },
                 onClearCrash = {
                     io.foxify.android.Crash.clear()
                     Toast.makeText(this, "Crash report dismissed", Toast.LENGTH_SHORT).show()
@@ -59,6 +60,30 @@ class MainActivity : ComponentActivity() {
     private fun reportText(): String {
         val crash = io.foxify.android.Crash.pending
         return if (!crash.isNullOrBlank()) crash else EngineHost.logs()
+    }
+
+    /**
+     * Puts the same text in a file and offers it to another app.
+     *
+     * A log that can only be pasted is a log that has to be retyped on the device that
+     * needs it; a share sheet gets the file off the phone without a cable.
+     */
+    private fun saveLogFile() {
+        val file = EngineHost.writeLogFile(this)
+        if (file == null) {
+            Toast.makeText(this, "Could not write the log file", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val uri = androidx.core.content.FileProvider.getUriForFile(
+            this, "$packageName.files", file
+        )
+        val share = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, "Foxify log")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(Intent.createChooser(share, "Save or share the Foxify log"))
     }
 
     private fun copyToClipboard(text: String) {

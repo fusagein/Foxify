@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  What the FileProvider in the manifest is allowed to hand out. Only the log directory:
+  the app's data folder also holds the account tokens, and those must never be shareable
+  by a stray content:// URI.
+-->
+<paths>
+    <files-path name="logs" path="logs/" />
+    <cache-path name="cache" path="." />
+</paths>

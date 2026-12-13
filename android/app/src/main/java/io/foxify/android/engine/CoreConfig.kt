@@ -84,16 +84,40 @@ object CoreConfig {
                     put("auto_route", false)      // VpnService owns routing, not the core
                     put("strict_route", false)
                     put("stack", "gvisor")
+                    /*
+                     * "hijack" is the mode where the core answers DNS itself, on the
+                     * addresses below. It is only correct when the *interface* carries
+                     * those same addresses, which VpnService.establish() arranges from the
+                     * constants next to DEFAULT_MTU. When they differ the core listens on
+                     * an address that is not on the interface and every lookup is a hang —
+                     * so both halves read the same constants, and the app logs them.
+                     */
+                    put("dns_mode", "hijack")
                     put("endpoint_independent_nat", true)
                     put("udp_timeout", "5m")
                     putJsonArray("address") {
-                        add("172.19.0.1/30")
-                        if (settings.ipv6) add("fdfe:dcba:9876::1/126")
+                        add("$TUN_V4_ADDRESS/30")
+                        if (settings.ipv6) add("$TUN_V6_ADDRESS/126")
                     }
                     putJsonArray("dns_address") {
-                        add("172.19.0.2")
-                        if (settings.ipv6) add("fdfe:dcba:9876::2")
+                        add(TUN_V4_DNS)
+                        if (settings.ipv6) add(TUN_V6_DNS)
                     }
+                })
+                /*
+                 * The local proxy.
+                 *
+                 * Two real uses, neither of them decorative: an application the user
+                 * excluded from the tunnel (split tunnelling) can still be pointed here,
+                 * and the in-app proof can drive one request through the core itself
+                 * rather than through the device stack. Loopback only — a proxy reachable
+                 * from the network would carry other people's traffic.
+                 */
+                add(buildJsonObject {
+                    put("type", "mixed")
+                    put("tag", "mixed-in")
+                    put("listen", "127.0.0.1")
+                    put("listen_port", settings.mixedPort)
                 })
             })
 
@@ -212,4 +236,27 @@ object CoreConfig {
 
     /** Must match the addresses VpnService.establish() is given, or the core rejects TUN. */
     val DEFAULT_MTU = 9000
+
+    /*
+     * The tunnel's addresses, in one place.
+     *
+     * FoxifyVpnService builds the interface from these, and this file describes the same
+     * numbers to the core. If they ever drift apart the symptom is not an error: the core
+     * answers DNS on an address nothing routes to, the interface is up, the icon is green,
+     * and not one name resolves.
+     */
+    const val TUN_V4_ADDRESS = "172.19.0.1"
+    const val TUN_V4_DNS = "172.19.0.2"
+    const val TUN_V6_ADDRESS = "fdfe:dcba:9876::1"
+    const val TUN_V6_DNS = "fdfe:dcba:9876::2"
+
+    /**
+     * The document as the log shows it, with the pass removed.
+     *
+     * The bearer token is a live credential; it must never reach the log, the clipboard or
+     * a shared file. Everything else is exactly what the core was handed — which is the
+     * only way to tell a rejected field from a rejected server.
+     */
+    fun redacted(document: String): String =
+        document.replace(Regex("Bearer [A-Za-z0-9._~+/-]+=*"), "Bearer <redacted>")
 }

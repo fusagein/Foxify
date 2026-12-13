@@ -86,9 +86,17 @@
 
             <Grid ColumnDefinitions="*,Auto" Margin="0,4">
               <StackPanel Spacing="2" HorizontalAlignment="Left">
-                <TextBlock Text="Route through TUN" FontSize="12.5" />
-                <TextBlock Text="Send every application through the tunnel adapter instead of the proxy setting."
-                           Classes="dim" FontSize="10.5" />
+                <TextBlock Text="Full tunnel (TUN)" FontSize="12.5" />
+                <TextBlock Text="Not a proxy: every application on this machine is routed through the tunnel adapter, including programs that ignore the Windows proxy. Needs administrator rights."
+                           Classes="dim" FontSize="10.5" TextWrapping="Wrap" MaxWidth="430" />
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+                  <Button Classes="ghost" Padding="10,5" Click="OnFullTunnel" x:Name="TunnelButton">
+                    <TextBlock Text="Turn on full tunnel" FontSize="11" />
+                  </Button>
+                  <Button Classes="ghost" Padding="10,5" Click="OnRelaunchElevated" x:Name="ElevateButton">
+                    <TextBlock Text="Restart as administrator" FontSize="11" />
+                  </Button>
+                </StackPanel>
               </StackPanel>
               <ToggleSwitch Grid.Column="1" IsChecked="{Binding SettingsDraft.TunEnabled, Mode=TwoWay}"
                             OnContent="" OffContent="" VerticalAlignment="Center" />

@@ -86,3 +86,50 @@ object Connectivity {
         )
     }
 }
+
+/**
+ * The same question, asked through the core instead of through the phone.
+ *
+ * [probe] above proves the *device* can reach the internet with the tunnel up. That is
+ * necessary but not sufficient, and the difference matters: the app's own sockets can
+ * leave through the tunnel while the core's proxy inbound is misconfigured, which looks
+ * like "everything works" until another app is opened.
+ *
+ * This runs one real HTTPS request through `mixed-in` on 127.0.0.1 with an explicit
+ * HTTP proxy. If it succeeds, the core itself carried a byte from an app to the edge and
+ * back, and the tunnel is genuinely doing its job. If it fails while [probe] succeeds,
+ * the problem is inside the core's routing and the log says which step.
+ */
+object TunnelProof {
+
+    data class Result(val ok: Boolean, val detail: String)
+
+    /** One request through the core's own mixed inbound. */
+    fun run(mixedPort: Int, timeoutMs: Int = 6000): Result {
+        val proxy = java.net.Proxy(
+            java.net.Proxy.Type.HTTP,
+            java.net.InetSocketAddress("127.0.0.1", mixedPort)
+        )
+        return runCatching {
+            val connection = java.net.URL("https://api.ipify.org?format=json")
+                .openConnection(proxy) as java.net.HttpURLConnection
+            connection.connectTimeout = timeoutMs
+            connection.readTimeout = timeoutMs
+            connection.instanceFollowRedirects = false
+            connection.useCaches = false
+            try {
+                val code = connection.responseCode
+                val body = if (code in 200..299) {
+                    connection.inputStream.bufferedReader().use { it.readText() }
+                } else ""
+                val ip = Regex("\\"ip\\"\\s*:\\s*\\"([^\\"]+)\\"").find(body)?.groupValues?.get(1)
+                if (ip != null) Result(true, "the core proxied a request; exit address $ip")
+                else Result(false, "the core answered $code without an exit address")
+            } finally {
+                connection.disconnect()
+            }
+        }.getOrElse { ex ->
+            Result(false, ex.javaClass.simpleName + (ex.message?.let { ": " + it } ?: ""))
+        }
+    }
+}

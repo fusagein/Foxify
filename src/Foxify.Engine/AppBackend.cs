@@ -135,6 +135,32 @@ public sealed class AppBackend : IDisposable
         LogAdded?.Invoke(entry);
     }
 
+    /// <summary>
+    /// The whole engine log as one text block, with the environment at the top.
+    ///
+    /// The log panel only ever shows the last few hundred lines and they are gone when the
+    /// app closes; this is the version that can be kept, opened in a text editor, or sent
+    /// with a bug report. No credentials are in it — the proxy pass travels in the core's
+    /// own configuration document, which is never logged.
+    /// </summary>
+    public string DumpLog()
+    {
+        var text = new System.Text.StringBuilder();
+        text.AppendLine("# Foxify log");
+        text.AppendLine($"# {DateTime.Now:yyyy-MM-dd HH:mm:ss zzz}");
+        text.AppendLine($"# elevated: {IsElevated}  state: {State}  tunnel: {Store.Settings.TunEnabled}  " +
+            $"system proxy: {Store.Settings.SetSystemProxy}  mixed port: {Store.Settings.MixedPort}");
+        text.AppendLine($"# os: {Environment.OSVersion} ({Environment.Version})  arch: {System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture}");
+        text.AppendLine($"# edge: {ExitIp}");
+        text.AppendLine();
+        lock (Logs)
+        {
+            foreach (var entry in Logs)
+                text.AppendLine($"{entry.Time}  {entry.Level.ToUpperInvariant().PadRight(5)} {entry.Message}");
+        }
+        return text.ToString();
+    }
+
     public void RefreshRows()
     {
         var rows = Directory.Rows();
@@ -616,6 +642,76 @@ public sealed class AppBackend : IDisposable
     }
 
     public bool IsElevated => KillSwitch.IsElevated;
+
+    /// <summary>
+    /// Switches the client between "proxy on this machine" and "every application in the
+    /// tunnel", and says what that means.
+    ///
+    /// TUN mode is the one the user actually asked for: it is not a proxy setting, it is a
+    /// routing table, so a program that ignores the Windows proxy — a game, a terminal, an
+    /// installer — is covered too. It needs elevation, which is a Windows rule and not
+    /// something the app can talk its way out of, and an unelevated process cannot simply
+    /// promote itself. So when the mode cannot be armed the reason is logged in full and
+    /// the settings are left exactly as they were; nothing is saved that would not work on
+    /// the next launch.
+    /// </summary>
+    public bool TrySetTunnelMode(bool enabled)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            AddLog("warn", "Full-tunnel mode is a Windows feature; this build keeps to the local proxy.");
+            return false;
+        }
+        if (enabled && !KillSwitch.IsElevated)
+        {
+            AddLog("error", "Full-tunnel mode needs administrator rights. Close Foxify and start it " +
+                "as administrator (right-click the shortcut, then Run as administrator); the mode " +
+                "will arm itself and every application is routed through the tunnel.");
+            return false;
+        }
+
+        var settings = Store.Settings.Clone();
+        settings.TunEnabled = enabled;
+        // A TUN carries the machine by itself; pointing WinINET at the proxy as well would
+        // route the proxy's own traffic into the tunnel twice.
+        settings.SetSystemProxy = !enabled;
+        SaveSettings(settings);
+        AddLog("info", enabled
+            ? "Full-tunnel mode armed: every application is routed through the adapter. The local " +
+              "proxy stays available on port " + settings.MixedPort + " for split browsing."
+            : "Full-tunnel mode off: back to the system proxy on port " + settings.MixedPort + ".");
+        return true;
+    }
+
+    /// <summary>
+    /// Restarts Foxify elevated, so full-tunnel mode can be turned on without the user
+    /// hunting for the executable.
+    /// </summary>
+    /// <returns>true when the elevated copy was started and this process should exit.</returns>
+    public bool RelaunchElevated()
+    {
+        if (!OperatingSystem.IsWindows()) return false;
+        try
+        {
+            var path = Environment.ProcessPath;
+            if (string.IsNullOrEmpty(path)) { AddLog("error", "Cannot find this executable to restart it."); return false; }
+            var start = new System.Diagnostics.ProcessStartInfo(path)
+            {
+                UseShellExecute = true,
+                Verb = "runas",
+                WorkingDirectory = AppContext.BaseDirectory
+            };
+            System.Diagnostics.Process.Start(start);
+            AddLog("info", "Restarting with administrator rights; answer Yes to the Windows prompt.");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            // A declined UAC prompt lands here, and that is a decision, not a bug.
+            AddLog("warn", "The restart was declined or failed: " + ex.Message);
+            return false;
+        }
+    }
 
     public async Task RunDiagnosticsAsync()
     {

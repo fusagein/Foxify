@@ -32,6 +32,18 @@
             </intent-filter>
         </activity>
 
+        <!-- The log file is handed to other apps through a content:// URI, never a path:
+             a file:// would be refused by modern Android anyway. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
         <!-- The tunnel runs as a special-use foreground service: a persistent
              notification, a user-visible stop action, and no way to hide. -->
         <service

@@ -31,6 +31,8 @@ import io.nekohasekai.libbox.WIFIState
 object VpnServiceBridge {
 
     private var service: FoxifyVpnService? = null
+    /** Last interface snapshot, so the log records changes instead of one line per ask. */
+    private var lastSnapshot: String = ""
     private var monitor: InterfaceUpdateListener? = null
     private var registered: ConnectivityManager.NetworkCallback? = null
     private var monitorActive = false
@@ -140,6 +142,15 @@ object VpnServiceBridge {
             CoreController.onDebug("interface enumeration failed: ${it.javaClass.simpleName}")
             emptyList()
         }
+        val snapshot = list.joinToString("; ") { iface ->
+            "${iface.name}#${iface.index} mtu=${iface.mtu} " +
+                iface.addresses.joinToString(",", "[", "]") +
+                " via " + iface.prefixes.joinToString(",", "[", "]")
+        }
+        if (snapshot != lastSnapshot) {
+            lastSnapshot = snapshot
+            LogBook.net("interfaces: $snapshot")
+        }
         return ListIteratorAdapter(list)
     }
 
@@ -147,19 +158,44 @@ object VpnServiceBridge {
         val name = iface.name ?: return null
         val index = runCatching { iface.index }.getOrDefault(0)
         if (index <= 0) return null
-        val addresses = runCatching {
+
+        /*
+         * An interface address is reported in two forms and the core needs both:
+         *
+         *  - `address`  — the interface's own address as a /32 or /128. This is what the
+         *                 core binds its outbound sockets to.
+         *  - `prefix`   — the *network* the address belongs to, with the host bits
+         *                 cleared. This is what it installs as a route.
+         *
+         * They used to be the same string (`192.168.1.42/24`), which is a prefix with host
+         * bits set: not a route, and not the interface address either. Routing decisions
+         * were made on a network that does not exist, which is one of the reasons the
+         * tunnel could come up and still not carry a packet.
+         */
+        val prefixes = runCatching {
             iface.interfaceAddresses.mapNotNull { known ->
-                prefixOf(known.address, known.networkPrefixLength.toInt())
+                networkOf(known.address, known.networkPrefixLength.toInt())
             }
         }.getOrDefault(emptyList())
-        // An interface with no address the core can parse is useless to it and, worse,
-        // its address list would be empty for a reason the core cannot see. Skip it.
-        if (addresses.isEmpty()) return null
+        val addresses = runCatching {
+            iface.interfaceAddresses.mapNotNull { known ->
+                hostOf(known.address)
+            }
+        }.getOrDefault(emptyList())
+        if (prefixes.isEmpty() || addresses.isEmpty()) return null
+
+        // DNS and gateway come from the default network's LinkProperties; an interface
+        // listed by the JVM does not carry them.
+        val link = defaultLinkProperties()
+
         return NetworkInterface().apply {
             this.name = name
             this.index = index
-            mtu = runCatching { iface.mtu }.getOrDefault(1500).coerceIn(576, 65535)
+            // 1280, not 1500: shrinking a wrong MTU is harmless, advertising more than the
+            // path carries is not.
+            mtu = runCatching { iface.mtu }.getOrDefault(1280).coerceIn(576, 65535)
             this.addresses = StringList(addresses)
+            this.prefixes = StringList(prefixes)
             flags = runCatching { (if (iface.isUp) 1 else 0) or (if (iface.isLoopback) 8 else 0) }
                 .getOrDefault(1)
             type = when {
@@ -169,11 +205,72 @@ object VpnServiceBridge {
                 name.startsWith("eth") -> NetworkInterfaceType.ETHERNET
                 else -> NetworkInterfaceType.OTHER
             }
-            dnsServer = StringList(emptyList())
-            gateway = StringList(emptyList())
-            metered = false
+            dnsServer = StringList(
+                link?.dnsServers?.mapNotNull { hostOf(it) }.orEmpty()
+            )
+            gateway = StringList(
+                if (link?.interfaceName == name) {
+                    link.routes
+                        .filter { it.isDefaultRoute && it.gateway != null }
+                        .mapNotNull { it.gateway?.let(::hostOf) }
+                } else emptyList()
+            )
+            metered = defaultNetworkMetered()
         }
     }
+
+    private fun defaultLinkProperties(): LinkProperties? = runCatching {
+        val context = service ?: return null
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return null
+        cm.activeNetwork?.let { cm.getLinkProperties(it) }
+    }.getOrNull()
+
+    private fun defaultNetworkMetered(): Boolean = runCatching {
+        val context = service ?: return false
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return false
+        val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) } ?: return false
+        !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+    }.getOrDefault(false)
+
+    /**
+     * The interface's own address, without a prefix, as the core expects it.
+     *
+     * A zone id (Java appends `%wlan0` to scoped IPv6) is stripped: it never appears in
+     * an address the core parses, and its presence means the string would be rejected.
+     */
+    private fun hostOf(address: InetAddress): String? {
+        val raw = address.hostAddress ?: return null
+        val bare = raw.substringBefore('%')
+        if (bare.isEmpty() || bare.contains('%')) return null
+        return bare.takeIf { isLiteral(it) }
+    }
+
+    /**
+     * The network an address belongs to, host bits cleared: `192.168.1.42/24` becomes
+     * `192.168.1.0/24`. This is the form a route needs.
+     */
+    private fun networkOf(address: InetAddress, rawPrefix: Int): String? {
+        val bytes = address.address ?: return null
+        val max = bytes.size * 8
+        val prefix = rawPrefix.coerceIn(0, max)
+        // Clear every bit after the prefix, byte by byte.
+        val out = bytes.copyOf()
+        for (bit in prefix until max) {
+            val i = bit / 8
+            out[i] = (out[i].toInt() and (0xFF shl (7 - (bit % 8))).inv()).toByte()
+        }
+        val base = runCatching { InetAddress.getByAddress(out) }.getOrNull() ?: return null
+        val text = hostOf(base) ?: return null
+        return "$text/$prefix"
+    }
+
+    /** A plain IPv4/IPv6 literal, in the canonical shape the core parses. */
+    private fun isLiteral(text: String): Boolean =
+        runCatching { InetAddress.getByName(text) }.isSuccess &&
+            (if (text.contains(':')) text.count { it == ':' } in 2..8
+             else text.count { it == '.' } == 3)
 
     /**
      * Renders one address as `address/prefix`, in a form `netip.ParsePrefix` accepts.
@@ -181,6 +278,7 @@ object VpnServiceBridge {
      * IPv4 is written as dotted quad; IPv6 is written zone-free and compressed. A prefix
      * length outside the address family's range is clamped, never passed through.
      */
+    @Suppress("unused")
     private fun prefixOf(address: InetAddress, rawPrefix: Int): String? {
         val raw = address.hostAddress ?: return null
         // Strip a zone id ("%wlan0"), which Java appends to scoped IPv6 addresses.
