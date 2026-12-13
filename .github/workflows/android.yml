@@ -178,25 +178,39 @@ jobs:
             -PversionCode=${{ github.run_number }} \
             -PversionName=4.1.0.${{ github.run_number }}
 
-      - name: Rename APKs by ABI and verify their contents
+      - name: Check the APKs are the four expected ones, and prove their contents
         working-directory: android
         run: |
           set -euo pipefail
           mkdir -p dist
           shopt -s nullglob
+          # Gradle names each split with a declared outputFileName:
+          #   Foxify-<version>-<flavour>-<abi>.apk
+          # Anything else is a build that drifted, and is reported rather than renamed.
           for apk in app/build/outputs/apk/release/*.apk; do
             base=$(basename "$apk" .apk)
-            abi=""
-            for candidate in arm64-v8a x86_64; do
-              case "$base" in *"$candidate"*) abi="$candidate" ;; esac
-            done
-            [ -n "$abi" ] || { echo "::error::cannot tell the ABI of $base"; exit 1; }
-            # The APK must actually contain the native core for its own ABI.
+            name=${base#Foxify-}
+            abi=${name##*-}
+            rest=${name%-*}
+            flavour=${rest##*-}
+            case "$abi" in arm64-v8a|x86_64) ;; *)
+              echo "::error::$base has no recognisable ABI in its name"; exit 1 ;; esac
+            case "$flavour" in play|foxifyCore) ;; *)
+              echo "::error::$base has no recognisable flavour in its name"; exit 1 ;; esac
+            # The APK must actually carry the native core for its own ABI, and the core
+            # classes it is supposed to import.
             unzip -l "$apk" | grep -qE "lib/$abi/.*\.so" \
               || { echo "::error::$base is missing a native library for $abi"; exit 1; }
-            flavour="play"
-            case "$base" in *foxifyCore*) flavour="foxify" ;; esac
-            cp "$apk" "dist/Foxify-4.1.0-$flavour-$abi.apk"
+            # Concatenate every dex (multidex is normal here) and look for the bound
+            # core's package; grep reads the string table, so this is a real presence
+            # check on compiled bytecode rather than on a file name.
+            dex=$(mktemp)
+            unzip -p "$apk" 'classes*.dex' > "$dex"
+            grep -qa "nekohasekai" "$dex" \
+              || { echo "::error::$base does not contain the bound core classes"; exit 1; }
+            rm -f "$dex"
+            echo "$base: abi=$abi flavour=$flavour $(du -h "$apk" | cut -f1)"
+            cp "$apk" "dist/$base.apk"
           done
           count=$(ls -1 dist/*.apk | wc -l)
           echo "built $count APKs"
@@ -238,7 +252,7 @@ jobs:
           body: |
             Native Android client for Firefox VPN — Kotlin and Jetpack Compose, no WebView.
 
-            **Install** the `foxify-arm64-v8a` APK on any phone from the last eight years.
+            **Install** the `foxifyCore-arm64-v8a` APK on any phone from the last eight years.
             `x86_64` is for emulators. 32-bit ARM is not published: the core does not bind
             for it.
 
@@ -248,9 +262,10 @@ jobs:
             Two core builds are published, because which one an edge accepts is a fact
             to be measured, not assumed:
 
-            * `foxify-*` — the core the working Windows client bundles: HTTP/2 to the
-              edge with a rotating bearer token. **Start here.**
-            * `play-*` — the published libbox 1.14.2, HTTP/1.1 CONNECT only.
+            * `Foxify-…-foxifyCore-<abi>.apk` — the core the working Windows client
+              bundles: HTTP/2 to the edge with a rotating bearer token. **Start here.**
+            * `Foxify-…-play-<abi>.apk` — the published libbox 1.14.2, HTTP/1.1 CONNECT
+              only.
 
             The app reports which core it is running, and what that core accepts, on
             Settings → Diagnostics.

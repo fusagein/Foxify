@@ -116,6 +116,22 @@ android {
         }
     }
 
+    /*
+     * Gradle names ABI splits after whichever is "closest": with arm64-v8a and x86_64
+     * defined, an arm64 build is called playArm64 and an x86_64 build is called
+     * playX8664 — never "arm64-v8a". So each variant gets a fixed output name here,
+     * while the ABI is still known from the variant's own filter. The release step then
+     * has nothing to guess, and a missing APK stays missing instead of being renamed
+     * into the wrong file.
+     */
+    applicationVariants.all {
+        val abi = filters.find { it.filterType == "ABI" }?.identifier.orEmpty()
+        outputs.all {
+            (this as com.android.build.gradle.internal.api.BaseVariantOutputImpl).outputFileName =
+                "Foxify-${versionName}-${flavorName}-$abi.apk"
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
