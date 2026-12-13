@@ -62,6 +62,8 @@ data class UiState(
     val chart: List<Pair<String, Long>> = emptyList(),
     val logs: List<String> = emptyList(),
     val coreVersion: String = "",
+    val goVersion: String = "",
+    val channel: String = "idle",
     val installed: List<InstalledApps.Entry> = emptyList(),
     val blockedPackages: Set<String> = emptySet(),
     val notice: String = ""
@@ -125,7 +127,9 @@ class FoxifyViewModel(app: Application) : AndroidViewModel(app) {
         measureVisibleLatency()
         loadInstalledApps()
         refreshQuota()
-        _state.update { it.copy(coreVersion = SingBox.version) }
+        _state.update {
+            it.copy(coreVersion = SingBox.version, goVersion = SingBox.goVersion)
+        }
     }
 
     // ---- store and core -----------------------------------------------------------
@@ -178,6 +182,9 @@ class FoxifyViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             CoreController.error.collect { message -> _state.update { it.copy(error = message) } }
+        }
+        viewModelScope.launch {
+            CoreController.channel.collect { value -> _state.update { it.copy(channel = value) } }
         }
         viewModelScope.launch {
             CoreController.label.collect { label -> _state.update { it.copy(label = label) } }

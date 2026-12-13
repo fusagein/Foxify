@@ -360,7 +360,14 @@ private fun TrafficCard(state: UiState) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("This session", style = FxType.Caps)
                 Spacer(Modifier.weight(1f))
-                Pill("live", Fx.Ok, Fx.Surface2, Fx.Line)
+                // "live" only when the core's channel is live and bytes have moved.
+                val moving = state.stats.uplinkTotal + state.stats.downlinkTotal > 0
+                val channelLive = state.channel.startsWith("live")
+                when {
+                    moving && channelLive -> Pill("live", Fx.Ok, Fx.Surface2, Fx.Line)
+                    moving -> Pill("counting", Fx.Warn, Fx.Surface2, Fx.Line)
+                    else -> Pill("no data yet", Fx.Text3, Fx.Surface2, Fx.Line)
+                }
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -394,6 +401,15 @@ private fun TrafficCard(state: UiState) {
                     Format.bytes(state.stats.uplinkTotal + state.stats.downlinkTotal),
                     Fx.Text2,
                     Modifier.weight(1f)
+                )
+            }
+            if (state.stats.uplinkTotal + state.stats.downlinkTotal == 0L) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "The core has not reported any bytes yet. Open a page or refresh the " +
+                        "location list; if this stays at zero, the tunnel is not carrying " +
+                        "traffic and Diagnostics says why.",
+                    style = FxType.Dim
                 )
             }
         }

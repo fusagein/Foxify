@@ -44,6 +44,15 @@ object CoreController {
     private val _logs = MutableStateFlow<List<String>>(emptyList())
     val logs: StateFlow<List<String>> = _logs.asStateFlow()
 
+    /** What the core's own command channel is doing: off, connecting, live, or why not. */
+    private val _channel = MutableStateFlow("idle")
+    val channel: StateFlow<String> = _channel.asStateFlow()
+
+    fun onChannel(state: String) {
+        _channel.value = state
+        _logs.value = (_logs.value + "command channel: $state").takeLast(300)
+    }
+
     @Volatile
     var packageRules: PackageRules? = null
 

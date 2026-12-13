@@ -40,8 +40,33 @@ object SingBox {
     private const val COMMAND_SECRET = "foxify-local-command"
 
 
+    /**
+     * The core's own version string, or a sentence saying why it is not there.
+     *
+     * This used to swallow the failure and return "": an empty label on the Diagnostics
+     * screen that told the user and the developer exactly nothing. The error is the
+     * interesting part — a native library that will not load means the app has no core
+     * at all, whatever the UI says.
+     */
     val version: String by lazy {
-        runCatching { Libbox.version() }.getOrDefault("")
+        try {
+            val reported = Libbox.version()
+            if (reported.isNullOrBlank()) "loaded, but reported no version" else reported
+        } catch (ex: Throwable) {
+            "not loaded: " + ex.javaClass.simpleName + (ex.message?.let { ": $it" } ?: "")
+        }
+    }
+
+    /** True when the native library answered, i.e. there is a core in this process. */
+    val available: Boolean
+        get() {
+            val reported = version
+            return !reported.startsWith("not loaded") && !reported.startsWith("loaded, but")
+        }
+
+    /** The Go runtime behind the bridge, for the Diagnostics screen. */
+    val goVersion: String by lazy {
+        runCatching { Libbox.goVersion() }.getOrElse { "unknown" }
     }
 
     /**

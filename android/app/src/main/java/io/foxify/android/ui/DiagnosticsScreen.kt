@@ -66,7 +66,14 @@ fun DiagnosticsScreen(
                 }
                 Spacer(Modifier.height(8.dp))
                 StatRow("sing-box", state.coreVersion.ifEmpty { "not loaded" })
-                StatRow("Tunnel", if (state.connected) "up" else "down")
+                StatRow("Go runtime", state.goVersion)
+                StatRow("Command channel", state.channel)
+                StatRow("Tunnel", when (state.phase) {
+                    CoreController.Phase.Connected -> "up, carrying traffic"
+                    CoreController.Phase.NoTraffic -> "up, nothing passing"
+                    CoreController.Phase.Connecting -> "starting"
+                    else -> "down"
+                })
                 StatRow("Location", state.label)
                 StatRow("Server list", "${state.directoryCount} countries")
                 StatRow("Uplink total", Format.bytes(state.stats.uplinkTotal))

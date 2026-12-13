@@ -314,8 +314,9 @@ class FoxifyVpnService : VpnService() {
         val collector = StatsCollector(EngineHost.usage, EngineHost.scope)
         stats = collector
         val handler = object : CommandClientHandler {
-            override fun connected() = Unit
-            override fun disconnected(message: String) = CoreController.onDebug("core channel closed: $message")
+            override fun connected() = CoreController.onChannel("live on port ${SingBox.COMMAND_PORT}")
+            override fun disconnected(message: String) =
+                CoreController.onChannel("closed ($message)")
             override fun setDefaultLogLevel(level: Int) = Unit
             override fun clearLogs() = Unit
             override fun initializeClashMode(modes: StringIterator, current: String) = Unit
@@ -344,6 +345,7 @@ class FoxifyVpnService : VpnService() {
                 )
             }
         }
+        CoreController.onChannel("connecting to 127.0.0.1:${SingBox.COMMAND_PORT}")
         runCatching {
             // One status message per second, on the channel the core already listens on
             // because SetupOptions gave it a fixed port and secret.
@@ -360,7 +362,9 @@ class FoxifyVpnService : VpnService() {
             val created = Libbox.newCommandClient(handler, options)
             created.connect()
             client = created
-        }.onFailure { CoreController.onDebug("status channel unavailable: ${it.message}") }
+        }.onFailure {
+            CoreController.onChannel("unavailable: ${it.javaClass.simpleName}: ${it.message}")
+        }
     }
 
     /** sing-box log levels, as the core numbers them. */
@@ -426,6 +430,7 @@ class FoxifyVpnService : VpnService() {
         client = null
         probeJob.cancel()
         probeJob = SupervisorJob()
+        CoreController.onChannel("idle")
         stats?.stop()
         stats = null
         runCatching { server?.closeService() }
