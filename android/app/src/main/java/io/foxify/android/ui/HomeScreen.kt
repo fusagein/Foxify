@@ -270,24 +270,20 @@ private fun ConnectButton(state: UiState, onClick: () -> Unit) {
         !state.signedIn -> "Sign in to connect"
         else -> "Connect"
     }
+    val tunnelUp = state.connected || state.phase == CoreController.Phase.NoTraffic
     val background: Brush = when {
         !enabled -> Brush.horizontalGradient(listOf(Fx.Surface2, Fx.Surface2))
-        state.connected || state.phase == CoreController.Phase.NoTraffic ->
-            Brush.horizontalGradient(listOf(Fx.Surface3, Fx.Surface2))
+        // A deep accent fill, not an inset surface: the previous version stacked three
+        // near-black colours (fill, border, ink) and produced an unreadable label that
+        // looked like a disabled control.
+        tunnelUp -> Brush.horizontalGradient(listOf(Fx.AccentDeep, Fx.AccentDeep))
         else -> Brush.horizontalGradient(listOf(Fx.Accent, Fx.AccentDeep))
     }
-    // The connected label sits on a dim surface, so it needs the ordinary ink; only the
-    // orange call to action uses the accent ink. Both were previously Fx.AccentInk, which
-    // made "Disconnect" the one unreadable line on the screen.
     val ink = when {
         !enabled -> Fx.Text3
-        state.connected || state.phase == CoreController.Phase.NoTraffic -> Fx.Text
+        tunnelUp -> Color.White
         else -> Fx.AccentInk
     }
-
-    // Outlined while the tunnel is up, filled while it is not: the two states must not
-    // read as the same button with different text.
-    val outlined = state.connected || state.phase == CoreController.Phase.NoTraffic
 
     Box(
         Modifier
@@ -295,9 +291,11 @@ private fun ConnectButton(state: UiState, onClick: () -> Unit) {
             .height(52.dp)
             .clip(RoundedCornerShape(Fx.RMd))
             .background(background)
+            // A hairline of the accent's own family, visible on the grey first paint and
+            // on the filled state alike, so the control always reads as a button.
             .border(
                 1.dp,
-                if (outlined) Fx.LineStrong else Color.Transparent,
+                if (enabled) Fx.Accent.copy(alpha = 0.45f) else Fx.Line,
                 RoundedCornerShape(Fx.RMd)
             )
             .clickable(
@@ -312,7 +310,7 @@ private fun ConnectButton(state: UiState, onClick: () -> Unit) {
             horizontalArrangement = Arrangement.Center
         ) {
             TablerIcon(
-                if (outlined) Tabler.Power else Tabler.Bolt,
+                if (tunnelUp) Tabler.Power else Tabler.Bolt,
                 size = 17.dp,
                 tint = ink,
                 strokeWidth = 1.9f

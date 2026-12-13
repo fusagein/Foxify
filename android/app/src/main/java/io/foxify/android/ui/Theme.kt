@@ -46,6 +46,16 @@ object Fx {
 }
 
 object FxType {
+    /*
+     * No custom typeface is bundled, so every glyph comes from the platform font. That is
+     * why nothing here may rely on a glyph the device might lack: the reported screens
+     * showed "0 B" as "👁 B" and "14 days" as "1👁 days", i.e. the zero and the four were
+     * substituted by the platform's fallback chain.
+     *
+     * The rule taken from that: figures that matter are rendered in figures, not in a
+     * light weight with negative tracking, and labels are plain ASCII. If a tabular
+     * typeface is ever bundled, it belongs here and nowhere else.
+     */
     val Title = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = Fx.Text, letterSpacing = (-0.4).sp)
     val H2 = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Fx.Text)
     val Body = TextStyle(fontSize = 13.sp, color = Fx.Text)
@@ -55,5 +65,7 @@ object FxType {
         fontSize = 9.5.sp, color = Fx.Text3, letterSpacing = 1.1.sp, fontWeight = FontWeight.Medium
     )
     val Mono = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = Fx.Text)
-    val Big = TextStyle(fontSize = 40.sp, fontWeight = FontWeight.Light, color = Fx.Text, letterSpacing = (-1).sp)
+    // Normal weight with no negative tracking: a light 0 at 40sp is what the fallback
+    // chain was mangling.
+    val Big = TextStyle(fontSize = 36.sp, fontWeight = FontWeight.Normal, color = Fx.Text)
 }

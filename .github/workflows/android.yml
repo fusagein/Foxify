@@ -21,13 +21,17 @@ concurrency:
 jobs:
   build:
     name: Build and sign
-    # The user's dedicated runner (sengi.run): the core bind needs the NDK and about
-    # twenty minutes of CPU, which is exactly the work that must not happen on a laptop.
+    # Which machine builds this is a repository variable, not a code change:
     #
-    # These are the labels every self-hosted Linux x64 runner carries automatically, so
-    # the job matches by label rather than by runner name — `runs-on` never matches a
-    # name. To pin the exact machine, add a custom label to it and add it here.
-    runs-on: [self-hosted, linux, x64]
+    #   Settings -> Variables -> New variable:  SENGI_RUNNER_LABELS
+    #     "self-hosted"                        one runner label
+    #     ["self-hosted","linux","x64"]        several, as JSON
+    #
+    # Unset, it is ubuntu-latest, which always has a machine available — a queued job that
+    # never starts is worse than a slower one, and that is exactly what happened when this
+    # pointed at a label no runner carried. `runs-on` matches labels, never runner names,
+    # so a runner called sengi.run must also carry a label to be selected.
+    runs-on: ${{ fromJSON(vars.SENGI_RUNNER_LABELS || '"ubuntu-latest"') }}
     timeout-minutes: 120
 
     steps:
@@ -70,6 +74,25 @@ jobs:
           unzip -l app/libs/libbox.aar | grep -q 'classes.jar' \
             || { echo "::error::libbox.aar has no classes.jar"; exit 1; }
 
+      - name: Set up Go for the core bind
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.25.5"
+
+      - name: Set up the Android NDK for gomobile
+        run: |
+          set -euo pipefail
+          if [ -n "${ANDROID_NDK_HOME:-}" ] && [ -d "${ANDROID_NDK_HOME}" ]; then
+            echo "NDK already present at $ANDROID_NDK_HOME"
+            exit 0
+          fi
+          NDK_VERSION=27.0.12077973
+          SDKMANAGER=$(ls "$ANDROID_HOME/cmdline-tools"/*/bin/sdkmanager 2>/dev/null | head -1)
+          [ -n "$SDKMANAGER" ] || { echo "::error::sdkmanager not found under $ANDROID_HOME"; exit 1; }
+          yes | "$SDKMANAGER" --install "ndk;$NDK_VERSION" >/dev/null 2>&1 || \
+            "$SDKMANAGER" --install "ndk;$NDK_VERSION"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
       - name: Build the Foxify core for Android (libbox AAR)
         env:
           GO_VERSION: "1.25.5"
@@ -103,6 +126,10 @@ jobs:
           # invisible from the UI: HTTP/1.1 CONNECT gets a 400 from an HTTP/2-only edge.
           python3 scripts/probe-core-config.py --aar android/app/libs-foxify/libbox.aar
           python3 scripts/probe-core-config.py --aar android/app/libs/libbox.aar
+          # The bind is the whole point: if it produced nothing usable, stop here rather
+          # than publish an APK that cannot work.
+          [ -s android/app/libs-foxify/libbox.aar ] \
+            || { echo "::error::the Foxify core was not built; refusing to publish"; exit 1; }
 
       - name: Validate the tunnel config against the real core
         run: |
@@ -117,8 +144,19 @@ jobs:
 
       - name: Build release APKs
         working-directory: android
+        env:
+          # Secrets are optional: without them the debug key signs the build, which is a
+          # first install and not an update. With them, every published APK installs over
+          # the previous one.
+          FOXIFY_KEYSTORE: ${{ secrets.FOXIFY_KEYSTORE }}
+          FOXIFY_KEYSTORE_PASSWORD: ${{ secrets.FOXIFY_KEYSTORE_PASSWORD }}
+          FOXIFY_KEY_ALIAS: ${{ secrets.FOXIFY_KEY_ALIAS }}
+          FOXIFY_KEY_PASSWORD: ${{ secrets.FOXIFY_KEY_PASSWORD }}
         run: |
-          gradle --no-daemon :app:assembleRelease --stacktrace
+          # versionCode is the run number, so an APK is always an upgrade from the last one.
+          gradle --no-daemon :app:assembleRelease --stacktrace \
+            -PversionCode=${{ github.run_number }} \
+            -PversionName=4.1.0.${{ github.run_number }}
 
       - name: Rename APKs by ABI and verify their contents
         working-directory: android
@@ -144,6 +182,22 @@ jobs:
           echo "built $count APKs"
           [ "$count" -eq 6 ] || { echo "::error::expected 6 APKs (2 cores x 3 ABIs), got $count"; exit 1; }
           ls -lh dist
+
+      - name: Report the signing key and version
+        working-directory: android
+        run: |
+          set -euo pipefail
+          apk=$(ls app/build/outputs/apk/*/release/*arm64-v8a*.apk | head -1)
+          echo "APK: $apk"
+          keys=$(unzip -l "$apk" | grep -c 'META-INF/.*\.RSA' || true)
+          echo "certificate entries: $keys"
+          if [ -n "${FOXIFY_KEYSTORE:-}" ]; then
+            echo "signed with the repository key: this build installs over the previous one"
+          else
+            echo "::warning::Signed with the per-run debug key. Android will refuse to install \
+          this over an existing Foxify; see android/README.md for the three secrets that fix it."
+          fi
+          echo "versionCode: ${{ github.run_number }}  versionName: 4.1.0.${{ github.run_number }}"
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4

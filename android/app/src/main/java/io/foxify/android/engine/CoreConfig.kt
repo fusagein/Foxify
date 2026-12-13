@@ -45,26 +45,34 @@ object CoreConfig {
 
             put("dns", buildJsonObject {
                 put("servers", buildJsonArray {
+                    /*
+                     * "local" is the host's resolver — the system one, which on Android
+                     * has already been pointed at the tunnel's own DNS address by
+                     * VpnService (`addDnsServer`). So it resolves *inside* the tunnel
+                     * without the core having to talk to the TUN address itself.
+                     *
+                     * Two mistakes were made here before and both left the app unable to
+                     * resolve anything at all:
+                     *
+                     *  - sending the final query to a `udp` server on 172.19.0.2 with
+                     *    detour proxy-out: that address lives on the interface the core
+                     *    itself owns, the outbound cannot proxy a packet addressed to the
+                     *    tunnel, and every lookup died;
+                     *  - pinning "local" to detour direct-out: correct for resolving the
+                     *    edge, but as the *final* resolver it must be allowed to answer
+                     *    for ordinary names too.
+                     */
                     add(buildJsonObject {
                         put("type", "local")
                         put("tag", "local-dns")
-                        // "local" means the host's own resolver, so it has to be the one
-                        // inside the tunnel. Left as the system resolver it answers from
-                        // the plain network, and the answer is then unreachable through
-                        // the proxy.
                         put("detour", "direct-out")
-                    })
-                    add(buildJsonObject {
-                        put("type", "udp")
-                        put("tag", "tunnel-dns")
-                        put("server", "172.19.0.2")
-                        put("detour", "proxy-out")
                     })
                     dohServer(settings)?.let { add(it) }
                 })
-                // Every name leaves through the tunnel: DoH when the user chose a
-                // provider, otherwise DNS over the tunnel's own resolver.
-                put("final", if (dohServer(settings) != null) "remote-dns" else "tunnel-dns")
+                // DoH when the user chose a provider (it is carried by proxy-out),
+                // otherwise the system resolver, which Android already routes into the
+                // tunnel for us.
+                put("final", if (dohServer(settings) != null) "remote-dns" else "local-dns")
                 put("disable_cache", false)
             })
 

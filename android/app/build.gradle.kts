@@ -15,17 +15,56 @@ android {
         // usage meter and the Firefox Accounts client both rely on them.
         minSdk = 26
         targetSdk = 35
-        versionCode = 4100
-        versionName = "4.1.0"
+        /*
+         * Android only installs an APK over an existing one when the versionCode is not
+         * lower and the signature matches. CI overrides this from the run number
+         * (-PversionCode=...) so every published build is an *update*, never a
+         * replace-and-reinstall.
+         */
+        versionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 4100
+        versionName = (project.findProperty("versionName") as String?) ?: "4.1.0"
+    }
+
+    /*
+     * A stable signing key is what makes "update" possible at all.
+     *
+     * Two keys are used, in this order:
+     *
+     *  1. the repository secrets FOXIFY_KEYSTORE (base64), FOXIFY_KEYSTORE_PASSWORD,
+     *     FOXIFY_KEY_ALIAS, FOXIFY_KEY_PASSWORD — one key, unchanged across builds, so an
+     *     APK always installs over the previous one;
+     *  2. nothing set: the debug key, which is fine for a first install and useless for
+     *     updates (a new key is generated per CI run).
+     *
+     * Version 4.1.0 was published with the debug key, so moving to a secret key is a
+     * one-time uninstall. Everything after that updates in place.
+     */
+    signingConfigs {
+        create("stable") {
+            val store = System.getenv("FOXIFY_KEYSTORE")
+            if (!store.isNullOrBlank()) {
+                val file = layout.buildDirectory.file("foxify-keystore.jks").get().asFile
+                file.parentFile.mkdirs()
+                file.writeBytes(java.util.Base64.getDecoder().decode(store))
+                storeFile = file
+                storePassword = System.getenv("FOXIFY_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("FOXIFY_KEY_ALIAS")
+                keyPassword = System.getenv("FOXIFY_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
             isShrinkResources = false
-            // Signed with the throwaway key from CI, so the APK installs without a
-            // keystore of your own. See android/README.md.
-            signingConfig = signingConfigs.getByName("debug")
+            // The stable key when the repository has one, the throwaway debug key
+            // otherwise. See android/README.md.
+            signingConfig = if (!System.getenv("FOXIFY_KEYSTORE").isNullOrBlank()) {
+                signingConfigs.getByName("stable")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 

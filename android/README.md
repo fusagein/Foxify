@@ -103,3 +103,45 @@ in `Platform.kt`: declaring an undefined method breaks the 1.14.2 compile, and t
 own default answers "not supported", which is the truth for a `VpnService` tunnel that
 owns routing itself. If a future core makes them abstract, `Platform.kt` needs both and
 the `play` flavour has to be dropped.
+
+
+## Updating the app instead of reinstalling it
+
+Android refuses to install an APK over an existing one unless the signature matches and
+the `versionCode` is not lower. Two things make that true here:
+
+* `versionCode` comes from the workflow run number (`-PversionCode=...`), so every
+  published build is an upgrade;
+* the APK is signed with one key that does not change between builds.
+
+Add these repository secrets once (Settings -> Secrets and variables -> Actions):
+
+| secret | value |
+|---|---|
+| `FOXIFY_KEYSTORE` | the `.jks` file, base64 encoded: `base64 -w0 foxify.jks` |
+| `FOXIFY_KEYSTORE_PASSWORD` | the store password |
+| `FOXIFY_KEY_ALIAS` | the key alias |
+| `FOXIFY_KEY_PASSWORD` | the key password |
+
+Generate the key once, anywhere, and keep it:
+
+```bash
+keytool -genkeypair -v -keystore foxify.jks -alias foxify \
+        -keyalg RSA -keysize 4096 -validity 10000 \
+        -storepass "$(openssl rand -hex 16)" \
+        -keypass  "$(openssl rand -hex 16)"
+```
+
+Version 4.1.0 was published with a per-run debug key, so the first build signed with this
+key is a **one-time uninstall**. Every build after that installs over the previous one.
+
+Without the secrets the workflow still builds, and warns in the log that the APK is not an
+update.
+
+## Which machine builds it
+
+`runs-on` reads the repository variable `SENGI_RUNNER_LABELS`; unset, it is
+`ubuntu-latest`. To use the dedicated runner, set the variable to a JSON array of labels
+it actually carries, e.g. `["self-hosted","linux","x64"]`. A job that waits forever for a
+label no runner has is the failure mode this avoids — `runs-on` matches labels, never a
+runner's name.

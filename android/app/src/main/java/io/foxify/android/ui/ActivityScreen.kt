@@ -51,7 +51,11 @@ fun ActivityScreen(state: UiState) {
                 Text("Today", style = FxType.Caps)
                 Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(Format.bytes(state.usageToday), style = FxType.Big)
+                    if (state.usageToday <= 0) {
+                        Text("Nothing yet", style = FxType.Big.copy(fontSize = 26.sp))
+                    } else {
+                        Text(Format.bytes(state.usageToday), style = FxType.Big)
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -67,7 +71,7 @@ fun ActivityScreen(state: UiState) {
         Surface(Modifier.fillMaxWidth(), color = Fx.Surface, radius = Fx.RMd) {
             Column(Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Last 14 days", style = FxType.Caps)
+                    Text("Last two weeks", style = FxType.Caps)
                     Spacer(Modifier.weight(1f))
                     Text(
                         peakLabel(state),
