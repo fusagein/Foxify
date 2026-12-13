@@ -29,6 +29,34 @@ android {
         }
     }
 
+    /*
+     * Two flavours, one difference: which libbox native library is packed.
+     *
+     * The published JitPack artefact stops at 1.14.2, whose http outbound is HTTP/1.1
+     * CONNECT only. The Foxify core — the build the working Windows client bundles — is
+     * not published anywhere; CI builds it from the source archive attached to the
+     * `core-v1` release and drops the AAR in app/libs-foxify.
+     *
+     * Both flavours are built and both APKs are published, because which one Mozilla's
+     * edge accepts on a given device is a fact to be measured, not a belief. The app
+     * itself probes its core at runtime (CoreCapabilities) and builds the matching
+     * document, so a mismatch cannot ship as a silent "protected but empty".
+     */
+    flavorDimensions += "core"
+    productFlavors {
+        create("play") {
+            dimension = "core"
+            // Published libbox; packed from app/libs as before.
+            versionNameSuffix = "-play"
+        }
+        create("foxifyCore") {
+            dimension = "core"
+            // The Windows core, built by CI from the attached source archive.
+            versionNameSuffix = "-foxify"
+            applicationIdSuffix = ""
+        }
+    }
+
     // sing-box ships four ABIs. Splitting keeps each APK near 30 MB instead of 118 MB;
     // arm64-v8a is what every phone since 2017 uses, the other two are for emulators and
     // old devices.
@@ -51,6 +79,16 @@ android {
         buildConfig = true
     }
 
+    /*
+     * Each flavour packs exactly one AAR, from its own directory. Keeping them apart is
+     * deliberate: two libbox.aar files on one classpath would be resolved by Gradle's
+     * ordering, i.e. by luck, and the app would report a core it is not running.
+     */
+    sourceSets {
+        getByName("play") { jniLibs.srcDirs("libs") }
+        getByName("foxifyCore") { jniLibs.srcDirs("libs-foxify") }
+    }
+
     packaging {
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}")
         jniLibs.useLegacyPackaging = false
@@ -70,7 +108,9 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
-    implementation(libs.libbox)
+    // One libbox per flavour, never both: see the flavorDimensions comment above.
+    "playImplementation"(files("libs/libbox.aar"))
+    "foxifyCoreImplementation"(files("libs-foxify/libbox.aar"))
     debugImplementation(libs.androidx.compose.ui.tooling)
 }
 

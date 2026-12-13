@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.foxify.android.data.CountryFlags
@@ -241,7 +242,18 @@ private fun Connector(state: UiState, onToggle: () -> Unit) {
             }
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(10.dp))
+
+        // The engine line, always visible: which core build is running and what it can
+        // speak. If a report says "no traffic", this line already narrows it down.
+        Text(
+            "${state.coreVersion} · ${state.coreProtocol}",
+            style = FxType.Dim.copy(fontSize = 10.sp),
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center
+        )
+
+        Spacer(Modifier.height(14.dp))
 
         ConnectButton(state = state, onClick = onToggle)
     }
@@ -264,11 +276,18 @@ private fun ConnectButton(state: UiState, onClick: () -> Unit) {
             Brush.horizontalGradient(listOf(Fx.Surface3, Fx.Surface2))
         else -> Brush.horizontalGradient(listOf(Fx.Accent, Fx.AccentDeep))
     }
+    // The connected label sits on a dim surface, so it needs the ordinary ink; only the
+    // orange call to action uses the accent ink. Both were previously Fx.AccentInk, which
+    // made "Disconnect" the one unreadable line on the screen.
     val ink = when {
         !enabled -> Fx.Text3
-        state.connected -> Fx.Text
+        state.connected || state.phase == CoreController.Phase.NoTraffic -> Fx.Text
         else -> Fx.AccentInk
     }
+
+    // Outlined while the tunnel is up, filled while it is not: the two states must not
+    // read as the same button with different text.
+    val outlined = state.connected || state.phase == CoreController.Phase.NoTraffic
 
     Box(
         Modifier
@@ -278,7 +297,7 @@ private fun ConnectButton(state: UiState, onClick: () -> Unit) {
             .background(background)
             .border(
                 1.dp,
-                if (state.connected) Fx.LineStrong else Color.Transparent,
+                if (outlined) Fx.LineStrong else Color.Transparent,
                 RoundedCornerShape(Fx.RMd)
             )
             .clickable(
@@ -288,9 +307,12 @@ private fun ConnectButton(state: UiState, onClick: () -> Unit) {
             ) { onClick() },
         contentAlignment = Alignment.Center
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
             TablerIcon(
-                if (state.connected) Tabler.Power else Tabler.Bolt,
+                if (outlined) Tabler.Power else Tabler.Bolt,
                 size = 17.dp,
                 tint = ink,
                 strokeWidth = 1.9f
@@ -299,7 +321,7 @@ private fun ConnectButton(state: UiState, onClick: () -> Unit) {
             Text(
                 label,
                 style = FxType.Body.copy(
-                    fontSize = 14.5.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = ink
                 )

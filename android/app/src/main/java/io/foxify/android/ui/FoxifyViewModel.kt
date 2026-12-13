@@ -63,6 +63,7 @@ data class UiState(
     val logs: List<String> = emptyList(),
     val coreVersion: String = "",
     val goVersion: String = "",
+    val coreProtocol: String = "",
     val channel: String = "idle",
     val installed: List<InstalledApps.Entry> = emptyList(),
     val blockedPackages: Set<String> = emptySet(),
@@ -128,7 +129,11 @@ class FoxifyViewModel(app: Application) : AndroidViewModel(app) {
         loadInstalledApps()
         refreshQuota()
         _state.update {
-            it.copy(coreVersion = SingBox.version, goVersion = SingBox.goVersion)
+            it.copy(
+                coreVersion = SingBox.version,
+                goVersion = SingBox.goVersion,
+                coreProtocol = SingBox.protocol
+            )
         }
     }
 

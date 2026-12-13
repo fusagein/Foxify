@@ -1,9 +1,7 @@
 package io.foxify.android.engine
 
 import android.content.Context
-import androidx.annotation.Keep
-import io.nekohasekai.libbox.CommandServer
-import io.nekohasekai.libbox.CommandServerHandler
+import android.net.VpnService
 import io.nekohasekai.libbox.Libbox
 import io.nekohasekai.libbox.SetupOptions
 import io.nekohasekai.libbox.SystemProxyStatus
@@ -15,11 +13,18 @@ import io.nekohasekai.libbox.SystemProxyStatus
  * core the desktop clients ship, loaded through the gomobile bridge. Everything the UI
  * shows comes out of it — connections, throughput, errors — so a bug in this class is a
  * visible bug, not a silent one.
+ *
+ * Which core, exactly, is a build-time choice. The `play` flavour ships the widely
+ * published libbox 1.14.2, which speaks HTTP/1.1 CONNECT to the edge. The `foxify-core`
+ * flavour ships the same core build the working Windows client bundles — the one that
+ * speaks HTTP/2 to Mozilla's MASQUE edges with a rotating bearer token. That difference
+ * is not cosmetic: an edge that expects HTTP/2 answers a CONNECT tunnel with a 400 and
+ * the tunnel then carries nothing while still looking "up".
  */
 object SingBox {
 
     /** Bound as soon as libbox is loaded; the Java bridge needs it for class loading. */
-    @Keep
+    @androidx.annotation.Keep
     @JvmStatic
     var platform: Platform? = null
 
@@ -38,7 +43,6 @@ object SingBox {
 
     /** Shared secret for the local command channel; it never leaves the process. */
     private const val COMMAND_SECRET = "foxify-local-command"
-
 
     /**
      * The core's own version string, or a sentence saying why it is not there.
@@ -67,6 +71,18 @@ object SingBox {
     /** The Go runtime behind the bridge, for the Diagnostics screen. */
     val goVersion: String by lazy {
         runCatching { Libbox.goVersion() }.getOrElse { "unknown" }
+    }
+
+    /**
+     * Whether this core build can speak HTTP/2 CONNECT with a dynamic bearer token.
+     *
+     * The field set is not the same across builds and both ways of guessing are silent:
+     * send the fields to a core that has no such fields and it rejects the document; omit
+     * them on a core that has them and it falls back to HTTP/1.1 and the edge refuses.
+     * The Diagnostics screen shows this line so the answer is never a mystery.
+     */
+    val protocol: String by lazy {
+        CoreCapabilities.http2BearerSupported()
     }
 
     /**
@@ -106,7 +122,7 @@ object SingBox {
         Libbox.checkConfig(configJson)
     }
 
-    fun newServer(handler: CommandServerHandler, platform: Platform): CommandServer =
+    fun newServer(handler: io.nekohasekai.libbox.CommandServerHandler, platform: Platform): io.nekohasekai.libbox.CommandServer =
         Libbox.newCommandServer(handler, platform)
 
     /** The proxy status the core reports back to its command channel. */
@@ -114,4 +130,7 @@ object SingBox {
         available = false
         enabled = false
     }
+
+    /** The VPN permission intent, kept next to the core it belongs to. */
+    fun prepare(context: Context): android.content.Intent? = VpnService.prepare(context)
 }

@@ -99,11 +99,28 @@ object CoreConfig {
                     put("tag", "proxy-out")
                     put("server", edge.host)
                     put("server_port", edge.port)
-                    put("domain_resolver", "local-dns")   // resolving the edge itself must not go through the proxy
-                    // sing-box 1.14's http outbound is HTTP/1.1 CONNECT with fixed
-                    // headers: `version`, `disable_version_fallback`, `dynamic_bearer_token`
-                    // and `bearer_token_file` are http_client fields, not outbound fields,
-                    // and a rejected config is exactly what put "Not protected" on screen.
+                    // Resolving the edge itself must not go through the proxy it is
+                    // the server for; that would be a loop with no first packet.
+                    put("domain_resolver", "local-dns")
+
+                    /*
+                     * The outbound has two personalities depending on the core build, and
+                     * the difference decides whether any traffic passes at all:
+                     *
+                     *  - the Foxify core (the one the Windows client bundles) speaks
+                     *    HTTP/2 to the edge and rotates the bearer token itself; it needs
+                     *    version/disable_version_fallback/dynamic_bearer_token to do it;
+                     *  - a strict 1.14.x build rejects those three fields outright, and
+                     *    without them falls back to HTTP/1.1 CONNECT, which an HTTP/2-only
+                     *    edge answers with 400 — a tunnel that is up and carries nothing.
+                     *
+                     * Asked, never assumed: [CoreCapabilities] probes the core once.
+                     */
+                    if (CoreCapabilities.modernHttp) {
+                        put("version", 2)
+                        put("disable_version_fallback", true)
+                        put("dynamic_bearer_token", true)
+                    }
                     put("headers", buildJsonObject {
                         put("Proxy-Authorization", "Bearer $pass")
                     })

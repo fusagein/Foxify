@@ -9,8 +9,11 @@ captures/
 .externalNativeBuild/
 .cxx/
 
-# The sing-box core is fetched by CI, never committed (118 MB per AAR).
+# The sing-box cores are fetched/built by CI, never committed (118 MB per AAR).
+# app/libs      -> published libbox 1.14.2 (downloaded)
+# app/libs-foxify -> the Windows core, bound from source by CI
 app/libs/*.aar
+app/libs-foxify/*.aar
 *.apk
 *.aab
 *.keystore

@@ -1,0 +1,114 @@
+// Builds the Android core bridge (libbox AAR) from a sing-box source tree.
+//
+// Why this exists: the published libbox stops at 1.14.2, whose http outbound can only
+// speak HTTP/1.1 CONNECT. The Foxify core — the build the working Windows client bundles,
+// which speaks HTTP/2 to Mozilla's MASQUE edges with a rotating bearer token — is not
+// published as an AAR anywhere. CI therefore compiles it from the source archive attached
+// to the `core-v1` release.
+//
+// Usage on a runner with Go, the Android SDK and the NDK:
+//
+//   go run ./android/build-libbox.go -source <sing-box tree> -out <libs dir>
+//
+// It is deliberately a program rather than a shell script so the bind step can print a
+// readable error when the tree's libbox API has drifted from the Kotlin that implements
+// PlatformInterface.
+package main
+
+import (
+	"flag"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+)
+
+func main() {
+	source := flag.String("source", "", "path to the sing-box source tree")
+	out := flag.String("out", "", "directory to write libbox.aar into")
+	abis := flag.String("abis", "arm64-v8a,armeabi-v7a,x86_64", "comma separated GOARCH list")
+	apiLevel := flag.Int("api", 23, "minimum Android API for the bind")
+	flag.Parse()
+
+	if *source == "" || *out == "" {
+		fail("both -source and -out are required")
+	}
+
+	targets := []struct{ abi, gomobileTarget string }{
+		{"arm64-v8a", "android/arm64"},
+		{"armeabi-v7a", "android/arm"},
+		{"x86_64", "android/amd64"},
+		{"x86", "android/386"},
+	}
+	wanted := map[string]bool{}
+	for _, abi := range strings.Split(*abis, ",") {
+		wanted[strings.TrimSpace(abi)] = true
+	}
+	var targetList []string
+	for _, t := range targets {
+		if wanted[t.abi] {
+			targetList = append(targetList, t.gomobileTarget)
+		}
+	}
+	if len(targetList) == 0 {
+		fail("no usable ABI in %q", *abis)
+	}
+
+	if err := os.MkdirAll(*out, 0o755); err != nil {
+		fail("create %s: %v", *out, err)
+	}
+
+	// gomobile bind needs the package path of libbox, from inside its own module.
+	libboxDir := filepath.Join(*source, "experimental", "libbox")
+	if _, err := os.Stat(libboxDir); err != nil {
+		fail("%s is not a sing-box tree (no experimental/libbox)", *source)
+	}
+
+	gomobile, err := exec.LookPath("gomobile")
+	if err != nil {
+		fail("gomobile is not on PATH; install it with `go install golang.org/x/mobile/cmd/gomobile@latest`")
+	}
+
+	tags := []string{
+		"-tags", "with_gvisor,with_quic,with_wireguard,with_utls",
+	}
+	args := []string{
+		"bind",
+		"-target=" + strings.Join(targetList, ","),
+		"-androidapi", fmt.Sprint(*apiLevel),
+		"-o", filepath.Join(*out, "libbox.aar"),
+	}
+	args = append(args, tags...)
+	args = append(args, "./experimental/libbox")
+
+	cmd := exec.Command(gomobile, args...)
+	cmd.Dir = *source
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	// gomobile shells out to the NDK toolchain; these must be visible to it.
+	cmd.Env = os.Environ()
+	fmt.Printf("gomobile %s (host %s/%s)\n", strings.Join(args, " "), runtime.GOOS, runtime.GOARCH)
+	if err := cmd.Run(); err != nil {
+		fail("gomobile bind failed: %v\n\nIf this is an API mismatch, the tree's PlatformInterface "+
+			"has changed and android/app/.../engine/Platform.kt must implement the new methods "+
+			"before the AAR is usable.", err)
+	}
+
+	aar := filepath.Join(*out, "libbox.aar")
+	info, err := os.Stat(aar)
+	if err != nil {
+		fail("libbox.aar was reported built but is missing: %v", err)
+	}
+	// A bind that silently produced a stub is worse than a failure: refuse anything small.
+	if info.Size() < 20*1024*1024 {
+		fail("libbox.aar is only %d bytes; the bind produced a stub, not the core", info.Size())
+	}
+	fmt.Printf("libbox.aar: %d bytes in %s\n", info.Size(), *out)
+}
+
+func fail(format string, args ...any) {
+	fmt.Fprintf(os.Stderr, "error: "+format+"\n", args...)
+	os.Exit(1)
+}

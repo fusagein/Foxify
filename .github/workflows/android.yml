@@ -21,8 +21,10 @@ concurrency:
 jobs:
   build:
     name: Build and sign
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # The user's dedicated runner: the core bind needs the NDK and about 20 minutes of
+    # CPU, which is exactly the work that must not happen on anyone's machine.
+    runs-on: [self-hosted, sengi.run]
+    timeout-minutes: 120
 
     steps:
       - name: Checkout
@@ -64,6 +66,40 @@ jobs:
           unzip -l app/libs/libbox.aar | grep -q 'classes.jar' \
             || { echo "::error::libbox.aar has no classes.jar"; exit 1; }
 
+      - name: Build the Foxify core for Android (libbox AAR)
+        env:
+          GO_VERSION: "1.25.5"
+        run: |
+          set -euo pipefail
+          # The Windows client bundles a core that speaks HTTP/2 to Mozilla's edges; that
+          # build is not published as an AAR, so it is compiled here from the source
+          # archive attached to the core release.
+          curl -fsSL --retry 3 -o /tmp/core-src.zip \
+            "${{ github.server_url }}/${{ github.repository }}/releases/download/core-v1/sing-box-source.zip"
+          rm -rf /tmp/core-src && mkdir -p /tmp/core-src
+          unzip -q /tmp/core-src.zip -d /tmp/core-src
+          SRC=$(find /tmp/core-src -maxdepth 2 -name go.mod -printf '%h\n' | head -1)
+          echo "source tree: $SRC"
+          go version || { echo "::error::Go is not on PATH on this runner"; exit 1; }
+          # The runner may keep its module cache between runs; keep build caches there too
+          # so a 20-minute bind does not recompile from nothing on every push.
+          export GOPATH="$RUNNER_TEMP/gopath" GOCACHE="$RUNNER_TEMP/gocache"
+          export PATH="$GOPATH/bin:$PATH"
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          gomobile init
+          rm -rf android/app/libs-foxify && mkdir -p android/app/libs-foxify
+          go run ./android/build-libbox.go -source "$SRC" -out android/app/libs-foxify
+          unzip -l android/app/libs-foxify/libbox.aar | grep -q 'jni/arm64-v8a/libbox.so' \
+            || { echo "::error::the Foxify AAR has no arm64-v8a native library"; exit 1; }
+
+      - name: Prove which http-outbound shape each core accepts
+        run: |
+          set -euo pipefail
+          # A core that accepts neither shape cannot carry traffic, and the difference is
+          # invisible from the UI: HTTP/1.1 CONNECT gets a 400 from an HTTP/2-only edge.
+          python3 scripts/probe-core-config.py --aar android/app/libs-foxify/libbox.aar
+          python3 scripts/probe-core-config.py --aar android/app/libs/libbox.aar
+
       - name: Validate the tunnel config against the real core
         run: |
           set -euo pipefail
@@ -96,11 +132,13 @@ jobs:
             # The APK must actually contain the native core for its own ABI.
             unzip -l "$apk" | grep -q "lib/$abi/libbox.so" \
               || { echo "::error::$base is missing lib/$abi/libbox.so"; exit 1; }
-            cp "$apk" "dist/Foxify-4.1.0-$abi.apk"
+            flavour="play"
+            case "$base" in *foxifyCore*) flavour="foxify" ;; esac
+            cp "$apk" "dist/Foxify-4.1.0-$flavour-$abi.apk"
           done
           count=$(ls -1 dist/*.apk | wc -l)
           echo "built $count APKs"
-          [ "$count" -eq 3 ] || { echo "::error::expected 3 ABI splits, got $count"; exit 1; }
+          [ "$count" -eq 6 ] || { echo "::error::expected 6 APKs (2 cores x 3 ABIs), got $count"; exit 1; }
           ls -lh dist
 
       - name: Upload build artifacts
@@ -128,5 +166,15 @@ jobs:
             Signed with a build key generated in CI. Android will warn about an unknown
             developer the first time; that is expected for a sideloaded app.
 
-            Core: sing-box / libbox 1.14.2 · Commit ${{ github.sha }}
+            Two core builds are published, because which one an edge accepts is a fact
+            to be measured, not assumed:
+
+            * `foxify-*` — the core the working Windows client bundles: HTTP/2 to the
+              edge with a rotating bearer token. **Start here.**
+            * `play-*` — the published libbox 1.14.2, HTTP/1.1 CONNECT only.
+
+            The app reports which core it is running, and what that core accepts, on
+            Settings → Diagnostics.
+
+            Commit ${{ github.sha }}
           files: android/dist/*.apk

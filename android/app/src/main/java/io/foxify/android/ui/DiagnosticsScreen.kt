@@ -67,6 +67,7 @@ fun DiagnosticsScreen(
                 Spacer(Modifier.height(8.dp))
                 StatRow("sing-box", state.coreVersion.ifEmpty { "not loaded" })
                 StatRow("Go runtime", state.goVersion)
+                StatRow("Edge protocol", state.coreProtocol.ifEmpty { "not probed yet" })
                 StatRow("Command channel", state.channel)
                 StatRow("Tunnel", when (state.phase) {
                     CoreController.Phase.Connected -> "up, carrying traffic"

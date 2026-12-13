@@ -118,4 +118,12 @@ class Platform(
 
     override fun lookupUser(username: String): io.nekohasekai.libbox.PlatformUser =
         throw UnsupportedOperationException("User lookup is not available on Android.")
+
+    /*
+     * Two methods the Foxify core has and 1.14.2 does not. Declaring them here would stop
+     * the 1.14.2 build compiling ("overrides nothing"); omitting them makes the Foxify
+     * build fail at runtime. The base implementation in the core answers "not supported",
+     * which is the truth for a VpnService-based tunnel that owns routing itself — so
+     * neither the compile nor the run needs them, and android/README.md records it.
+     */
 }
