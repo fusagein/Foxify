@@ -116,7 +116,6 @@ fun SettingRow(
     }
 }
 
-@Composable
 /**
  * The ripple every Foxify control uses.
  *
@@ -125,7 +124,6 @@ fun SettingRow(
  * from the surface the control sits on, so the ripple stays visible on the accent fill
  * and on the near-black background alike.
  */
-@Composable
 fun ripple(color: Color): IndicationNodeFactory = androidx.compose.material3.ripple(
     bounded = true,
     color = color.copy(alpha = 0.22f)
