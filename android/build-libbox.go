@@ -100,13 +100,14 @@ func main() {
 	}
 	args := []string{
 		"bind",
-		// Same package as the published AAR, so the Kotlin does not have to know which
-		// core it is talking to. Discovered the hard way: without this the classes are
-		// emitted as `libbox.*` and every `io.nekohasekai.libbox` import fails.
+		// The published AAR exposes io.nekohasekai.libbox.Libbox, and the Kotlin must not
+		// have to know which core it is packed with.
 		//
-		// The flag is -javapkg (no underscore); -java_package is not defined and gomobile
-		// answers with "flag provided but not defined".
-		"-javapkg", "io.nekohasekai.libbox",
+		// gomobile appends the bound Go package's own name to -javapkg, so the value is
+		// the *parent*: -javapkg io.nekohasekai plus ./libbox yields
+		// io.nekohasekai.libbox. Passing the full name produces io.nekohasekai.libbox.libbox
+		// (and the flag itself is -javapkg; -java_package is not defined).
+		"-javapkg", "io.nekohasekai",
 		// Without -v gomobile reports "exit status 1" and swallows the compiler's own
 		// message, which is the only thing worth reading when a bind fails.
 		"-v",
@@ -115,7 +116,7 @@ func main() {
 		"-o", filepath.Join(outDir, "libbox.aar"),
 	}
 	args = append(args, tags...)
-	args = append(args, "./experimental/libbox")
+	args = append(args, "./libbox")
 
 	cmd := exec.Command(gomobile, args...)
 	cmd.Dir = *source
