@@ -278,8 +278,12 @@ jobs:
           if [ -n "${FOXIFY_KEYSTORE:-}" ]; then
             # One digest across all four files: the same key signed every split, which is
             # what makes each of them update the installed copy in place.
+            # apksigner prints either "Signer #1 certificate SHA-256 digest: …" or, for a
+            # v2-only signature, "V2 Signer: certificate SHA-256 digest: …". Both end in
+            # the same digest, so the pattern accepts either.
             n=$(for apk in dist/*.apk; do
-                  "$APKSIGNER" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p'
+                  "$APKSIGNER" verify --print-certs "$apk" \
+                    | sed -n 's/.*certificate SHA-256 digest: //p' | head -1
                 done | sort -u | wc -l)
             [ "$n" -eq 1 ] || { echo "::error::the APKs are not all signed by one key"; exit 1; }
             echo "all four APKs carry one stable certificate; they install over previous builds"
