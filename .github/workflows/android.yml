@@ -163,6 +163,20 @@ jobs:
               || { echo "::error::the Foxify AAR has no native library for $abi"; exit 1; }
           done
 
+      # Saving here, not at the end of the job, is the whole point: GitHub only saves a
+      # cache when the run finishes green, so before this the expensive bind was thrown
+      # away every time a later step failed and the next run paid for it again. The
+      # fifteen minutes of work is now kept the moment it exists.
+      - name: Save the bound core immediately
+        if: steps.core.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          key: ${{ steps.core.outputs.cache-primary-key }}
+          path: |
+            android/app/libs-foxify
+            ${{ runner.temp }}/gopath
+            ${{ runner.temp }}/gocache
+
       - name: Prove the core is the right shape (cached or freshly bound)
         run: |
           set -euo pipefail

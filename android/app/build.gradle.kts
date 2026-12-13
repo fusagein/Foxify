@@ -128,12 +128,10 @@ android {
         val variantFlavour = flavorName
         val variantVersion = versionName
         outputs.all {
-            // `filters` belongs to the output, not to the variant: the ABI split puts
-            // exactly one ABI filter here, and that identifier is the directory name
-            // Gradle itself uses (arm64-v8a, x86_64).
-            // `filters` is a list of (type, identifier) pairs here; the type is the
-            // literal "ABI" that ABI splits write.
-            val outputAbi = filters.firstOrNull { it.first == "ABI" }?.second ?: "universal"
+            // On this API `filters` is the list of split identifiers themselves, and an
+            // ABI split writes exactly one: the directory name Gradle uses on disk
+            // (arm64-v8a, x86_64).
+            val outputAbi = filters.firstOrNull() ?: "universal"
             (this as com.android.build.gradle.internal.api.BaseVariantOutputImpl)
                 .outputFileName = "Foxify-$variantVersion-$variantFlavour-$outputAbi.apk"
         }
