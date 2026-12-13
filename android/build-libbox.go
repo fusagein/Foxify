@@ -71,6 +71,18 @@ func main() {
 		fail("gomobile is not on PATH; install it with `go install golang.org/x/mobile/cmd/gomobile@latest`")
 	}
 
+	// gomobile bind refuses to work unless the module it is pointed at already requires
+	// golang.org/x/mobile: "gomobile bind requires golang.org/x/mobile in the current
+	// module". The source archive is a scratch copy, so adding the requirement here is
+	// the right place for it — one precondition, guaranteed by the tool that needs it.
+	ensure := exec.Command("go", "get", "golang.org/x/mobile/bind")
+	ensure.Dir = *source
+	ensure.Stdout = os.Stdout
+	ensure.Stderr = os.Stderr
+	if err := ensure.Run(); err != nil {
+		fail("could not add golang.org/x/mobile to the module: %v", err)
+	}
+
 	tags := []string{
 		"-tags", "with_gvisor,with_quic,with_wireguard,with_utls",
 	}
