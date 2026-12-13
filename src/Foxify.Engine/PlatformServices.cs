@@ -120,7 +120,29 @@ public static class Diagnostics
             catch { await log("warn", $"port {s.MixedPort}: unavailable or already in use"); }
             finally { listener.Stop(); }
         }
-        await log("info", "Testing edge reachability directly; no exit IP is collected. DNS may use system resolver.");
+        /*
+         * The question the user actually asks is not "what is the latency" but "am I
+         * tunneled". These two lines answer it with evidence: the route table (which
+         * decides whether other programs are covered) and the public address as the
+         * internet sees it, twice — direct, then through the tunnel. When the two match,
+         * traffic is not going through the tunnel, whatever the interface says.
+         */
+        foreach (var line in TunnelEvidence.RouteReport(s.TunEnabled)) await log(line.Level, line.Message);
+
+        var direct = await ExitIpService.ProbeAsync(s.MixedPort, false);
+        await log("info", "address without the tunnel: " + direct);
+        if (connected)
+        {
+            var tunneled = await ExitIpService.ProbeAsync(s.MixedPort, true, s.LocalProxyUser, s.LocalProxyPassword);
+            await log(tunneled == direct && direct != "Check failed" ? "error" : "info",
+                "address through the tunnel: " + tunneled +
+                (tunneled == direct && direct != "Check failed"
+                    ? "  (identical to the direct address: traffic is NOT being tunneled)"
+                    : ""));
+        }
+        else await log("info", "the tunnel is down, so there is nothing to compare it against yet");
+
+        await log("info", "Testing edge reachability directly; DNS may use system resolver.");
 
         var cand = await directory.PickAsync(s.CountryCode, s.CityCode);
         if (cand is null) await log("error", "no candidate edge in the server directory");
@@ -132,6 +154,45 @@ public static class Diagnostics
         }
         if (!signedIn) await log("warn", "not signed in — skipping the Firefox Account checks");
         await log("info", "--- test finished ---");
+    }
+
+    /// <summary>What the operating system itself says about routing, not what we wish.</summary>
+    public static class TunnelEvidence
+    {
+        public static IEnumerable<(string Level, string Message)> RouteReport(bool tunEnabled)
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                yield return ("warn", "route evidence is a Windows check; nothing to read here");
+                yield break;
+            }
+            var adapters = new List<string>();
+            try
+            {
+                using var process = new System.Diagnostics.Process
+                {
+                    StartInfo = new System.Diagnostics.ProcessStartInfo("powershell", "-NoProfile -Command \"Get-NetAdapter | Where-Object Status -eq 'Up' | ForEach-Object { $_.Name + '|' + $_.InterfaceDescription }\"")
+                    {
+                        RedirectStandardOutput = true,
+                        UseShellExecute = false,
+                        CreateNoWindow = true
+                    }
+                };
+                process.Start();
+                var output = process.StandardOutput.ReadToEnd();
+                process.WaitForExit(4000);
+                adapters.AddRange(output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+            }
+            catch { }
+            var wintun = adapters.FirstOrDefault(a => a.Contains("wintun", StringComparison.OrdinalIgnoreCase) ||
+                                                     a.Contains("sing-box", StringComparison.OrdinalIgnoreCase) ||
+                                                     a.Contains("Foxify", StringComparison.OrdinalIgnoreCase));
+            yield return (wintun != null ? "info" : "warn",
+                wintun != null
+                    ? "tunnel adapter present: " + wintun
+                    : "no tunnel adapter is up on this machine" + (tunEnabled ? " even though full tunnel is on — the core did not create it" : ""));
+            yield return ("info", "adapters up: " + (adapters.Count == 0 ? "none readable" : string.Join("; ", adapters)));
+        }
     }
 
     private static class Admin
