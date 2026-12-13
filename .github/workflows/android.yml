@@ -223,43 +223,40 @@ jobs:
             -PversionCode=${{ github.run_number }} \
             -PversionName=4.1.0.${{ github.run_number }}
 
-      - name: Check the APKs are the four expected ones, and prove their contents
+      - name: Collect the four APKs and prove what is inside each one
         working-directory: android
         run: |
           set -euo pipefail
-          mkdir -p dist
-          shopt -s nullglob
-          # Gradle names each split with a declared outputFileName:
-          #   Foxify-<version>-<flavour>-<abi>.apk
-          # Anything else is a build that drifted, and is reported rather than renamed.
-          for apk in app/build/outputs/apk/release/*.apk; do
-            base=$(basename "$apk" .apk)
-            name=${base#Foxify-}
-            abi=${name##*-}
-            rest=${name%-*}
-            flavour=${rest##*-}
-            case "$abi" in arm64-v8a|x86_64) ;; *)
-              echo "::error::$base has no recognisable ABI in its name"; exit 1 ;; esac
-            case "$flavour" in play|foxifyCore) ;; *)
-              echo "::error::$base has no recognisable flavour in its name"; exit 1 ;; esac
-            # The APK must actually carry the native core for its own ABI, and the core
-            # classes it is supposed to import.
-            unzip -l "$apk" | grep -qE "lib/$abi/.*\.so" \
-              || { echo "::error::$base is missing a native library for $abi"; exit 1; }
-            # Concatenate every dex (multidex is normal here) and look for the bound
-            # core's package; grep reads the string table, so this is a real presence
-            # check on compiled bytecode rather than on a file name.
-            dex=$(mktemp)
-            unzip -p "$apk" 'classes*.dex' > "$dex"
-            grep -qa "nekohasekai" "$dex" \
-              || { echo "::error::$base does not contain the bound core classes"; exit 1; }
-            rm -f "$dex"
-            echo "$base: abi=$abi flavour=$flavour $(du -h "$apk" | cut -f1)"
-            cp "$apk" "dist/$base.apk"
+          rm -rf dist && mkdir -p dist
+          echo "everything Gradle wrote:"
+          find app/build/outputs/apk -name '*.apk' -printf '%p\n' | sort
+          # Selection is by content, never by file name. Gradle's own names vary with
+          # splits and flavour ("playArm64-v8aRelease" and friends), and a rename step
+          # that guesses once gets it wrong silently. Each variant writes into its own
+          # directory, so the flavour is known from the path and the ABI from the native
+          # libraries inside, which is the same thing the installer looks at.
+          for flavour in play foxifyCore; do
+            for abi in arm64-v8a x86_64; do
+              found=""
+              for apk in app/build/outputs/apk/$flavour/release/*.apk; do
+                [ -e "$apk" ] || continue
+                libs=$(unzip -l "$apk" | sed -n 's|.*lib/\([^/]*\)/.*\.so|\1|p' | sort -u)
+                [ "$libs" = "$abi" ] || continue
+                dex=$(mktemp); unzip -p "$apk" 'classes*.dex' > "$dex"
+                grep -qa "nekohasekai/libbox/Libbox" "$dex" \
+                  || { rm -f "$dex"; echo "::error::$apk has no bound core classes"; exit 1; }
+                rm -f "$dex"
+                found="$apk"
+              done
+              [ -n "$found" ] \
+                || { echo "::error::no $flavour APK carries $abi"; exit 1; }
+              out="dist/Foxify-4.1.0-$flavour-$abi.apk"
+              cp "$found" "$out"
+              echo "$(basename "$out"): from $(basename "$found"), $(du -h "$out" | cut -f1)"
+            done
           done
           count=$(ls -1 dist/*.apk | wc -l)
-          echo "built $count APKs"
-          [ "$count" -eq 4 ] || { echo "::error::expected 4 APKs (2 cores x 2 ABIs), got $count"; exit 1; }
+          [ "$count" -eq 4 ] || { echo "::error::expected 4 APKs, got $count"; exit 1; }
           ls -lh dist
 
       - name: Report the signing key and version
