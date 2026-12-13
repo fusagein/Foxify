@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 object CoreController {
 
-    enum class Phase { Idle, Preparing, Connecting, Connected, Stopping, Error }
+    enum class Phase { Idle, Preparing, Connecting, Connected, NoTraffic, Stopping, Error }
 
     data class Stats(
         val uplink: Long = 0,
@@ -65,8 +65,29 @@ object CoreController {
         _error.value = ""
     }
 
+    /**
+     * The tunnel is up but the probe found nothing coming back.
+     *
+     * This is a distinct state, not an error: the interface exists, the core accepted the
+     * configuration, and yet no packet survives the round trip. Collapsing it into
+     * "Connected" is what made the app look decorative while carrying nothing.
+     */
+    fun onNoTraffic(detail: String) {
+        _phase.value = Phase.NoTraffic
+        _error.value = "The tunnel is up but no traffic passes: $detail"
+        _logs.value = (_logs.value + "probe failed: $detail").takeLast(300)
+    }
+
+    /** Called when a later probe succeeds, so the state can recover on its own. */
+    fun onTrafficRestored() {
+        if (_phase.value == Phase.NoTraffic) {
+            _phase.value = Phase.Connected
+            _error.value = ""
+        }
+    }
+
     fun onCoreStopped() {
-        if (_phase.value != Phase.Error) _phase.value = Phase.Idle
+        if (_phase.value != Phase.Error && _phase.value != Phase.NoTraffic) _phase.value = Phase.Idle
         _stats.value = Stats()
     }
 

@@ -30,6 +30,9 @@ object CoreConfig {
 
         val config = buildJsonObject {
             put("log", buildJsonObject {
+                // "info" is the level that reports every outbound connection; it is how
+                // the Activity log shows the tunnel doing something. Quiet would mean a
+                // working tunnel and a dead-looking app.
                 put("level", "info")
                 put("timestamp", true)
             })
@@ -45,10 +48,23 @@ object CoreConfig {
                     add(buildJsonObject {
                         put("type", "local")
                         put("tag", "local-dns")
+                        // "local" means the host's own resolver, so it has to be the one
+                        // inside the tunnel. Left as the system resolver it answers from
+                        // the plain network, and the answer is then unreachable through
+                        // the proxy.
+                        put("detour", "direct-out")
+                    })
+                    add(buildJsonObject {
+                        put("type", "udp")
+                        put("tag", "tunnel-dns")
+                        put("server", "172.19.0.2")
+                        put("detour", "proxy-out")
                     })
                     dohServer(settings)?.let { add(it) }
                 })
-                put("final", if (dohServer(settings) != null) "remote-dns" else "local-dns")
+                // Every name leaves through the tunnel: DoH when the user chose a
+                // provider, otherwise DNS over the tunnel's own resolver.
+                put("final", if (dohServer(settings) != null) "remote-dns" else "tunnel-dns")
                 put("disable_cache", false)
             })
 
@@ -83,7 +99,7 @@ object CoreConfig {
                     put("tag", "proxy-out")
                     put("server", edge.host)
                     put("server_port", edge.port)
-                    put("domain_resolver", "local-dns")
+                    put("domain_resolver", "local-dns")   // resolving the edge itself must not go through the proxy
                     // sing-box 1.14's http outbound is HTTP/1.1 CONNECT with fixed
                     // headers: `version`, `disable_version_fallback`, `dynamic_bearer_token`
                     // and `bearer_token_file` are http_client fields, not outbound fields,

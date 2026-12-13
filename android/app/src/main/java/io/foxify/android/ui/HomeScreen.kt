@@ -75,11 +75,15 @@ fun HomeScreen(
                 icon = Tabler.AlertTriangle,
                 text = state.error,
                 tone = Fx.Err,
-                title = "Could not connect"
+                title = if (state.phase == CoreController.Phase.NoTraffic) {
+                    "Connected, but nothing is passing"
+                } else {
+                    "Could not connect"
+                }
             )
         }
 
-        if (state.connected) {
+        if (state.connected && state.phase == CoreController.Phase.Connected) {
             Spacer(Modifier.height(12.dp))
             TrafficCard(state = state)
         }
@@ -205,11 +209,18 @@ private fun Connector(state: UiState, onToggle: () -> Unit) {
                         CoreController.Phase.Connected -> "Protected"
                         CoreController.Phase.Connecting -> "Connecting"
                         CoreController.Phase.Preparing -> "Waiting for Android"
+                        CoreController.Phase.NoTraffic -> "No traffic"
                         CoreController.Phase.Stopping -> "Disconnecting"
                         CoreController.Phase.Error -> "Not protected"
                         CoreController.Phase.Idle -> "Not protected"
                     },
-                    style = FxType.Title.copy(fontSize = 22.sp, color = if (state.phase == CoreController.Phase.Error) Fx.Err else Fx.Text)
+                    style = FxType.Title.copy(
+                        fontSize = 22.sp,
+                        color = when (state.phase) {
+                            CoreController.Phase.Error, CoreController.Phase.NoTraffic -> Fx.Err
+                            else -> Fx.Text
+                        }
+                    )
                 )
                 Spacer(Modifier.height(3.dp))
                 Text(
@@ -217,6 +228,7 @@ private fun Connector(state: UiState, onToggle: () -> Unit) {
                         CoreController.Phase.Connected -> state.label
                         CoreController.Phase.Connecting -> "Opening a secure tunnel"
                         CoreController.Phase.Preparing -> "Approve the VPN request"
+                        CoreController.Phase.NoTraffic -> "Tunnel is up, nothing passes"
                         CoreController.Phase.Stopping -> "Closing the tunnel"
                         CoreController.Phase.Error -> "The tunnel is down"
                         CoreController.Phase.Idle -> "Your traffic is exposed"
@@ -236,7 +248,7 @@ private fun Connector(state: UiState, onToggle: () -> Unit) {
 private fun ConnectButton(state: UiState, onClick: () -> Unit) {
     val enabled = !state.busy && state.signedIn
     val label = when {
-        state.connected -> "Disconnect"
+        state.connected || state.phase == CoreController.Phase.NoTraffic -> "Disconnect"
         state.phase == CoreController.Phase.Connecting -> "Connecting…"
         state.phase == CoreController.Phase.Stopping -> "Disconnecting…"
         state.phase == CoreController.Phase.Preparing -> "Approve VPN access"
@@ -245,7 +257,8 @@ private fun ConnectButton(state: UiState, onClick: () -> Unit) {
     }
     val background: Brush = when {
         !enabled -> Brush.horizontalGradient(listOf(Fx.Surface2, Fx.Surface2))
-        state.connected -> Brush.horizontalGradient(listOf(Fx.Surface3, Fx.Surface2))
+        state.connected || state.phase == CoreController.Phase.NoTraffic ->
+            Brush.horizontalGradient(listOf(Fx.Surface3, Fx.Surface2))
         else -> Brush.horizontalGradient(listOf(Fx.Accent, Fx.AccentDeep))
     }
     val ink = when {

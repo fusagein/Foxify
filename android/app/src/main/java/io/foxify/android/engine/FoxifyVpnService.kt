@@ -23,6 +23,12 @@ import io.nekohasekai.libbox.OutboundGroupIterator
 import io.nekohasekai.libbox.OverrideOptions
 import io.nekohasekai.libbox.StatusMessage
 import io.nekohasekai.libbox.StringIterator
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * The tunnel.
@@ -36,6 +42,10 @@ import io.nekohasekai.libbox.StringIterator
 class FoxifyVpnService : VpnService() {
 
     companion object {
+       /** How many times the tunnel is asked whether it carries anything. */
+        private const val PROBE_ATTEMPTS = 3
+        private const val PROBE_INTERVAL = 2_500L
+
         const val ACTION_START = "io.foxify.android.START"
         const val ACTION_STOP = "io.foxify.android.STOP"
         const val EXTRA_CONFIG = "config"
@@ -55,6 +65,10 @@ class FoxifyVpnService : VpnService() {
     private var descriptor: ParcelFileDescriptor? = null
     private var server: CommandServer? = null
     private var platform: Platform? = null
+    /** Owns the traffic probe; cancelled whenever the tunnel goes away. */
+    private var probeJob: Job = SupervisorJob()
+    private val scope: CoroutineScope get() = CoroutineScope(probeJob + Dispatchers.IO)
+
     private var stats: StatsCollector? = null
     private var pendingMtu: Int = 9000
     private var pendingIpv6: Boolean = true
@@ -169,6 +183,8 @@ class FoxifyVpnService : VpnService() {
             // Same notification, now reporting the tunnel instead of the attempt.
             notifyConnected(label)
             CoreController.onCoreStarted()
+            // An interface is not proof of a working tunnel; ask, from inside it.
+            verifyTraffic()
         } catch (ex: Throwable) {
             // Anything the core throws — including a native LinkageError from the bridge —
             // becomes a message on screen instead of a process death.
@@ -176,6 +192,33 @@ class FoxifyVpnService : VpnService() {
                 (ex.message ?: "The tunnel core refused the configuration.") +
                     " [" + ex.javaClass.simpleName + "]"
             )
+        }
+    }
+
+    /**
+     * Sends one real request through the tunnel and reports what came back.
+     *
+     * Runs a few times, not once: a fresh interface needs a moment before DNS and the
+     * outbound are usable, and the first failure would otherwise be reported while the
+     * next attempt would have succeeded. The last verdict wins.
+     */
+    private fun verifyTraffic() {
+        scope.launch {
+            repeat(PROBE_ATTEMPTS) { attempt ->
+                delay(PROBE_INTERVAL)
+                if (!isRunning) return@launch
+                val result = Connectivity.probe()
+                CoreController.onDebug(
+                    "probe ${attempt + 1}/$PROBE_ATTEMPTS: dns=${result.dns} " +
+                        "tcp=${result.tls} https=${result.https} (${result.detail})"
+                )
+                if (result.working) {
+                    CoreController.onTrafficRestored()
+                    return@launch
+                }
+                // Only the final attempt decides the state; earlier ones are warm-up.
+                if (attempt == PROBE_ATTEMPTS - 1) CoreController.onNoTraffic(result.detail)
+            }
         }
     }
 
@@ -304,8 +347,15 @@ class FoxifyVpnService : VpnService() {
         runCatching {
             // One status message per second, on the channel the core already listens on
             // because SetupOptions gave it a fixed port and secret.
+            //
+            // The commands are not implicit: the client starts one stream per entry, so a
+            // client without addCommand() receives nothing at all — which is why the
+            // Activity page stayed at zero and the log stayed empty even though the tunnel
+            // was carrying traffic.
             val options = CommandClientOptions().apply {
                 statusInterval = 1_000_000_000L
+                addCommand(Libbox.CommandStatus)
+                addCommand(Libbox.CommandLog)
             }
             val created = Libbox.newCommandClient(handler, options)
             created.connect()
@@ -374,6 +424,8 @@ class FoxifyVpnService : VpnService() {
         // releases the bridge handle once the reference is dropped.
         runCatching { client?.disconnect() }
         client = null
+        probeJob.cancel()
+        probeJob = SupervisorJob()
         stats?.stop()
         stats = null
         runCatching { server?.closeService() }

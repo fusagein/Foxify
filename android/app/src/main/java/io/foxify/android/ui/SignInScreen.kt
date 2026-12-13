@@ -2,6 +2,7 @@ package io.foxify.android.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -169,31 +171,54 @@ private fun Field(
     ime: ImeAction,
     secret: Boolean = false
 ) {
+    // A masked field that cannot be read back is a field you cannot check for a typo, and
+    // a typo here costs a failed sign-in with no useful message. The toggle is per field
+    // and starts hidden, so it never weakens the default.
+    var revealed by remember { mutableStateOf(false) }
+    val hidden = secret && !revealed
+
     Column {
         Text(label.uppercase(), style = FxType.Caps)
         Spacer(Modifier.height(6.dp))
-        Box(
+        Row(
             Modifier
                 .fillMaxWidth()
                 .height(46.dp)
                 .clip(RoundedCornerShape(Fx.RSm))
                 .background(Fx.Inset)
                 .border(1.dp, Fx.Line, RoundedCornerShape(Fx.RSm))
-                .padding(horizontal = 12.dp),
-            contentAlignment = Alignment.CenterStart
+                .padding(start = 12.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            if (value.isEmpty()) Text(placeholder, style = FxType.Dim.copy(fontSize = 13.sp))
-            BasicTextField(
-                value = value,
-                onValueChange = onChange,
-                singleLine = true,
-                textStyle = FxType.Body.copy(fontSize = 13.5.sp),
-                cursorBrush = SolidColor(Fx.Accent),
-                visualTransformation = if (secret) PasswordVisualTransformation() else
-                    androidx.compose.ui.text.input.VisualTransformation.None,
-                keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = ime),
-                modifier = Modifier.fillMaxWidth()
-            )
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                if (value.isEmpty()) Text(placeholder, style = FxType.Dim.copy(fontSize = 13.sp))
+                BasicTextField(
+                    value = value,
+                    onValueChange = onChange,
+                    singleLine = true,
+                    textStyle = FxType.Body.copy(fontSize = 13.5.sp),
+                    cursorBrush = SolidColor(Fx.Accent),
+                    visualTransformation = if (hidden) PasswordVisualTransformation() else
+                        androidx.compose.ui.text.input.VisualTransformation.None,
+                    keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = ime),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            if (secret) {
+                Box(
+                    Modifier
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(Fx.RSm))
+                        .clickable { revealed = !revealed },
+                    contentAlignment = Alignment.Center
+                ) {
+                    TablerIcon(
+                        if (revealed) Tabler.EyeOff else Tabler.Eye,
+                        size = 17.dp,
+                        tint = if (revealed) Fx.AccentSoft else Fx.Text3
+                    )
+                }
+            }
         }
     }
 }

@@ -157,11 +157,20 @@ class FoxifyViewModel(app: Application) : AndroidViewModel(app) {
                         phase = phase,
                         label = CoreController.label.value,
                         error = CoreController.error.value,
-                        sessionStart = if (phase == CoreController.Phase.Connected && current.sessionStart == 0L)
-                            System.currentTimeMillis() else if (phase == CoreController.Phase.Idle) 0L else current.sessionStart
+                        sessionStart = when {
+                            (phase == CoreController.Phase.Connected ||
+                                phase == CoreController.Phase.NoTraffic) && current.sessionStart == 0L ->
+                                System.currentTimeMillis()
+                            phase == CoreController.Phase.Idle -> 0L
+                            else -> current.sessionStart
+                        }
                     )
                 }
-                if (phase == CoreController.Phase.Connected) startStatsTicker()
+                if (phase == CoreController.Phase.Connected ||
+                    phase == CoreController.Phase.NoTraffic
+                ) {
+                    startStatsTicker()
+                }
                 if (phase == CoreController.Phase.Idle || phase == CoreController.Phase.Error) {
                     stopStatsTicker()
                 }
@@ -212,7 +221,10 @@ class FoxifyViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toggleConnection() {
         if (_state.value.busy) return
-        if (_state.value.phase == CoreController.Phase.Connected) {
+        // The tunnel is up in both states; only its usefulness differs.
+        if (_state.value.phase == CoreController.Phase.Connected ||
+            _state.value.phase == CoreController.Phase.NoTraffic
+        ) {
             CoreController.stop()
             return
         }

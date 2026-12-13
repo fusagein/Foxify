@@ -55,6 +55,7 @@ fun DiagnosticsScreen(
                         state.phase.name.lowercase(),
                         when (state.phase) {
                             CoreController.Phase.Connected -> Fx.Ok
+                            CoreController.Phase.NoTraffic -> Fx.Err
                             CoreController.Phase.Error -> Fx.Err
                             CoreController.Phase.Connecting -> Fx.Warn
                             else -> Fx.Text3

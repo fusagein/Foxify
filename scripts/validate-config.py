@@ -28,7 +28,10 @@ import os
 def build(ipv6=True, bypass_lan=True, block_quic=False, dns_provider="mozilla",
           custom_doh="", pass_token="eyJ.abc.def", mtu=9000):
     """Mirror of CoreConfig.build(). Keep in step with the Kotlin by hand."""
-    servers = [{"type": "local", "tag": "local-dns"}]
+    servers = [
+        {"type": "local", "tag": "local-dns", "detour": "direct-out"},
+        {"type": "udp", "tag": "tunnel-dns", "server": "172.19.0.2", "detour": "proxy-out"},
+    ]
     doh = {"cloudflare": "https://1.1.1.1/dns-query",
            "quad9": "https://9.9.9.9/dns-query",
            "custom": custom_doh.strip()}.get(dns_provider)
@@ -56,7 +59,7 @@ def build(ipv6=True, bypass_lan=True, block_quic=False, dns_provider="mozilla",
     return {
         "log": {"level": "info", "timestamp": True},
         "dns": {"servers": servers,
-                "final": "remote-dns" if len(servers) > 1 else "local-dns",
+                "final": "remote-dns" if len(servers) > 2 else "tunnel-dns",
                 "disable_cache": False},
         "inbounds": [{
             "type": "tun", "tag": "tun-in", "mtu": mtu, "auto_route": False,
