@@ -140,6 +140,8 @@ private fun Connector(state: UiState, onToggle: () -> Unit) {
     val connected = state.connected
     val progressTarget = when (state.phase) {
         CoreController.Phase.Connected -> 1f
+        // A full arc would claim the tunnel works; it is up, and that is different.
+        CoreController.Phase.NoTraffic -> 0.7f
         CoreController.Phase.Connecting, CoreController.Phase.Preparing -> 0.55f
         CoreController.Phase.Stopping -> 0.25f
         CoreController.Phase.Error -> 0.12f
@@ -148,6 +150,7 @@ private fun Connector(state: UiState, onToggle: () -> Unit) {
     val progress by animateFloatAsState(progressTarget, tween(600), label = "arc")
     val accent = when (state.phase) {
         CoreController.Phase.Connected -> Fx.Accent
+        CoreController.Phase.NoTraffic -> Fx.Err
         CoreController.Phase.Error -> Fx.Err
         CoreController.Phase.Connecting, CoreController.Phase.Preparing -> Fx.AccentSoft
         else -> Fx.Text3
