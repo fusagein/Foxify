@@ -259,19 +259,33 @@ jobs:
           [ "$count" -eq 4 ] || { echo "::error::expected 4 APKs, got $count"; exit 1; }
           ls -lh dist
 
-      - name: Report the signing key and version
+      # This is the check that decides whether a build can be installed *over* the
+      # previous one, so it asks the APK itself instead of trusting a variable: apksigner
+      # prints the certificate digest, and that is the only thing Android compares.
+      - name: Prove the APKs are signed with the stable key
         working-directory: android
+        env:
+          FOXIFY_KEYSTORE: ${{ secrets.FOXIFY_KEYSTORE }}
         run: |
           set -euo pipefail
-          apk=$(ls app/build/outputs/apk/*/release/*arm64-v8a*.apk | head -1)
-          echo "APK: $apk"
-          keys=$(unzip -l "$apk" | grep -c 'META-INF/.*\.RSA' || true)
-          echo "certificate entries: $keys"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          APKSIGNER="$BT/apksigner"
+          [ -x "$APKSIGNER" ] || { echo "::error::apksigner missing under $BT"; exit 1; }
+          for apk in dist/*.apk; do
+            echo "--- $apk"
+            "$APKSIGNER" verify --print-certs "$apk" | sed -n '1,6p'
+          done
           if [ -n "${FOXIFY_KEYSTORE:-}" ]; then
-            echo "signed with the repository key: this build installs over the previous one"
+            # One digest across all four files: the same key signed every split, which is
+            # what makes each of them update the installed copy in place.
+            n=$(for apk in dist/*.apk; do
+                  "$APKSIGNER" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p'
+                done | sort -u | wc -l)
+            [ "$n" -eq 1 ] || { echo "::error::the APKs are not all signed by one key"; exit 1; }
+            echo "all four APKs carry one stable certificate; they install over previous builds"
           else
-            echo "::warning::Signed with the per-run debug key. Android will refuse to install \
-          this over an existing Foxify; see android/README.md for the three secrets that fix it."
+            echo "::error::no signing key in this repository: every build would need an uninstall"
+            exit 1
           fi
           echo "versionCode: ${{ github.run_number }}  versionName: 4.1.0.${{ github.run_number }}"
 
@@ -298,8 +312,9 @@ jobs:
             `x86_64` is for emulators. 32-bit ARM is not published: the core does not bind
             for it.
 
-            Signed with a build key generated in CI. Android will warn about an unknown
-            developer the first time; that is expected for a sideloaded app.
+            Signed with this repository's own Android key (kept in Actions secrets, verified
+            with apksigner on every build), so a new build installs **over** the previous
+            one. Android warns about an unknown developer the first time only.
 
             Two core builds are published, because which one an edge accepts is a fact
             to be measured, not assumed:
