@@ -7,9 +7,10 @@
     <AssemblyName>Foxify</AssemblyName>
     <ApplicationIcon>Assets/foxy.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>4.1.0</Version>
-    <AssemblyVersion>4.1.0.0</AssemblyVersion>
-    <FileVersion>4.1.0.0</FileVersion>
+    <!-- 4.2.0: full-tunnel mode on Windows, and the log that can be saved. -->
+    <Version>4.2.0</Version>
+    <AssemblyVersion>4.2.0.0</AssemblyVersion>
+    <FileVersion>4.2.0.0</FileVersion>
     <Product>Foxify</Product>
     <Company>Foxify</Company>
     <Authors>fusagein</Authors>

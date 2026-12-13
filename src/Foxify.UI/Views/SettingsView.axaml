@@ -245,7 +245,7 @@
         <Border Classes="inset" Padding="14,12">
           <Grid ColumnDefinitions="*,Auto">
             <StackPanel Spacing="2" HorizontalAlignment="Left">
-              <TextBlock Text="Foxify 4.1.0 · MIT licence" FontSize="11" Foreground="{StaticResource Text2}" />
+              <TextBlock Text="Foxify 4.2.0 · MIT licence" FontSize="11" Foreground="{StaticResource Text2}" />
               <TextBlock Text="Engine: sing-box · Interface: native Avalonia" FontSize="10"
                          Foreground="{StaticResource Text3}" />
             </StackPanel>
