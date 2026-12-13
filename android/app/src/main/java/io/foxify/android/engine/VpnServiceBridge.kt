@@ -142,9 +142,16 @@ object VpnServiceBridge {
             CoreController.onDebug("interface enumeration failed: ${it.javaClass.simpleName}")
             emptyList()
         }
+        // `addresses` is a gomobile StringIterator, not a Kotlin list: it has no
+        // joinToString, so the log reads it the way the core does.
         val snapshot = list.joinToString("; ") { iface ->
-            "${iface.name}#${iface.index} mtu=${iface.mtu} " +
-                iface.addresses.joinToString(",", "[", "]")
+            val text = runCatching {
+                val parts = mutableListOf<String>()
+                val iterator = iface.addresses
+                while (iterator.hasNext()) parts += iterator.next() ?: break
+                parts.joinToString(",")
+            }.getOrDefault("?")
+            "${iface.name}#${iface.index} mtu=${iface.mtu} [$text]"
         }
         if (snapshot != lastSnapshot) {
             lastSnapshot = snapshot
