@@ -1,7 +1,8 @@
 package io.foxify.android.engine
 
+import android.content.Context
+import io.nekohasekai.libbox.AutoRedirectHandler
 import io.nekohasekai.libbox.AutoRedirectSession
-import io.nekohasekai.libbox.Platform
 
 /**
  * The Foxify core asks its host whether it can take over routing with an auto-redirect
@@ -12,11 +13,14 @@ import io.nekohasekai.libbox.Platform
  * is inside the descriptor this process established, and the core's own outbound sockets
  * are protected. So the answer is no, and it is a real answer — the core falls back to
  * the TUN it was given instead of believing it has a redirect session it does not have.
+ *
+ * This file exists only in the foxifyCore flavour: libbox 1.14.2 does not have these two
+ * members at all, so naming them in shared code would stop that build compiling.
  */
 class Platform(
-    context: android.content.Context,
+    context: Context,
     tunProvider: () -> Int
-) : io.foxify.android.engine.Platform(context, tunProvider) {
+) : PlatformBase(context, tunProvider) {
 
     override fun usePlatformAutoRedirect(): Boolean = false
 
@@ -27,7 +31,7 @@ class Platform(
      */
     override fun createAutoRedirect(
         options: String,
-        handler: io.nekohasekai.libbox.AutoRedirectHandler
+        handler: AutoRedirectHandler
     ): AutoRedirectSession =
         throw UnsupportedOperationException(
             "Auto-redirect is not available on Android; the VpnService tunnel owns routing."

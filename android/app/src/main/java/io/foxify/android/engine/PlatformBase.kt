@@ -12,7 +12,7 @@ import io.nekohasekai.libbox.WIFIState
 /**
  * The platform half of the core.
  *
- * `Platform` itself is supplied per flavour (see the AutoRedirect note at the bottom):
+ * `Platform` itself is supplied per flavour (src/foxifyCore and src/play, same package):
  * the class cannot be identical for both cores, because the Foxify core asks two more
  * questions than 1.14.2 does.
  *
