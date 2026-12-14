@@ -129,9 +129,28 @@ public sealed class Entitlement
     public bool HasQuota { get; set; }
 }
 
+/// <summary>
+/// Version of the running assembly, read from the file the build stamped rather than a
+/// string typed into the diagnostics. The hardware literal "4.3.0" that used to be there
+/// was wrong in every release after it and made bug reports ambiguous.
+/// </summary>
+public static class AppInfo
+{
+    public static string Version
+    {
+        get
+        {
+            var v = typeof(AppInfo).Assembly.GetName().Version;
+            return v is null ? "unknown" : v.ToString(3);
+        }
+    }
+}
+
 public sealed class LogEntry
 {
     public string Time { get; set; } = "";
+    /// <summary>Full timestamp with the date, used by the export/copy paths.</summary>
+    public string Timestamp { get; set; } = "";
     public string Level { get; set; } = "info";
     public string Message { get; set; } = "";
 }

@@ -123,7 +123,7 @@ public static class Diagnostics
         Func<string, string, Task> log)
     {
         await log("info", "--- connection test ---");
-        await log("info", $"version 4.3.0, administrator: {Admin.IsElevated}");
+        await log("info", $"version {AppInfo.Version}, administrator: {Admin.IsElevated}");
         await log("info", $"TUN {s.TunEnabled}, system proxy {s.SetSystemProxy}, HTTP/2, mixed port {s.MixedPort}");
 
         if (connected) await log("info", "Local port check skipped while connected.");
@@ -143,16 +143,27 @@ public static class Diagnostics
          */
         foreach (var line in TunnelEvidence.RouteReport(s.TunEnabled)) await log(line.Level, line.Message);
 
+        // With full tunnel on, *every* socket leaves through the adapter, including the
+        // one this probe opens without a proxy: there is no longer a "direct" path to
+        // compare against. Saying so is more useful than printing two equal addresses
+        // and then accusing the tunnel of not working.
         var direct = await ExitIpService.ProbeAsync(s.MixedPort, false);
-        await log("info", "address without the tunnel: " + direct);
+        if (s.TunEnabled && connected)
+            await log("info", "address with no proxy set (still routed through the tunnel adapter, so it should match the next line): " + direct);
+        else
+            await log("info", "address without the tunnel: " + direct);
         if (connected)
         {
             var tunneled = await ExitIpService.ProbeAsync(s.MixedPort, true, s.LocalProxyUser, s.LocalProxyPassword);
-            await log(tunneled == direct && direct != "Check failed" ? "error" : "info",
-                "address through the tunnel: " + tunneled +
-                (tunneled == direct && direct != "Check failed"
+            var identical = tunneled == direct && direct != "Check failed";
+            var identicalMeansLeak = identical && !s.TunEnabled;
+            await log(identicalMeansLeak ? "error" : "info",
+                "address through the local proxy: " + tunneled +
+                (identicalMeansLeak
                     ? "  (identical to the direct address: traffic is NOT being tunneled)"
-                    : ""));
+                    : identical && s.TunEnabled
+                        ? "  (same address, as expected: both paths cross the tunnel)"
+                        : ""));
         }
         else await log("info", "the tunnel is down, so there is nothing to compare it against yet");
 
@@ -180,32 +191,111 @@ public static class Diagnostics
                 yield return ("warn", "route evidence is a Windows check; nothing to read here");
                 yield break;
             }
+
+            // One PowerShell call returns everything the report needs. Adapter presence
+            // proves nothing — a stale adapter from a killed session is still listed — so
+            // the interesting line is the default route and the metric that decides which
+            // adapter wins: sing-tun installs 0.0.0.0/0 on the adapter with metric 0, and
+            // on Windows a physical interface that also has metric 0 can beat it.
+            // The effective metric of a default route is RouteMetric + the interface's
+            // InterfaceMetric, and that sum is what decides which adapter wins. sing-tun
+            // sets the adapter's InterfaceMetric to 0 and adds 0.0.0.0/0 with RouteMetric
+            // 0, so a physical adapter whose sum is also 0 ties — and ties are broken by
+            // interface index, not in the tunnel's favour. The report therefore prints the
+            // sum, not the route metric alone.
+            var script = @"
+$ErrorActionPreference='SilentlyContinue'
+$ifMetric = @{}
+Get-NetIPInterface -AddressFamily IPv4 | ForEach-Object { $ifMetric[$_.ifIndex] = $_.InterfaceMetric }
+Get-NetAdapter | Where-Object Status -eq 'Up' | ForEach-Object { 'ADAPTER|' + $_.Name + '|' + $_.InterfaceDescription + '|' + $_.ifIndex }
+Get-NetRoute -DestinationPrefix '0.0.0.0/0' | ForEach-Object { 'ROUTE4|' + $_.InterfaceAlias + '|' + $_.InterfaceIndex + '|' + $_.RouteMetric + '|' + $_.NextHop + '|' + $ifMetric[[int]$_.InterfaceIndex] }
+Get-NetIPInterface -AddressFamily IPv4 | Where-Object { $_.InterfaceAlias -eq '{TUN}' } | ForEach-Object { 'IFACE4|' + $_.InterfaceAlias + '|' + $_.InterfaceMetric + '|' + $_.Forwarding }
+Get-DnsClientServerAddress -AddressFamily IPv4 | Where-Object { $_.InterfaceAlias -eq '{TUN}' } | ForEach-Object { 'DNS4|' + ($_.ServerAddresses -join ',') }
+".Replace("{TUN}", CoreConfig.TunInterfaceName);
+            var lines = RunPowerShell(script, 6000);
+
             var adapters = new List<string>();
+            var routes = new List<(string Alias, int IfIndex, int Metric, string Hop)>();
+            var iface = "";
+            var dns = "";
+            foreach (var line in lines)
+            {
+                var p = line.Split('|');
+                if (p.Length < 2) continue;
+                switch (p[0])
+                {
+                    case "ADAPTER":
+                        adapters.Add(p.Length >= 3 ? p[1] + " (" + p[2] + ")" : p[1]);
+                        break;
+                    case "ROUTE4":
+                        if (p.Length >= 5 && int.TryParse(p[3], out var routeMetric) && int.TryParse(p[2], out var idx))
+                        {
+                            var ifaceMetric = p.Length >= 6 && int.TryParse(p[5], out var im) ? im : 0;
+                            routes.Add((p[1], idx, routeMetric + ifaceMetric, p[4]));
+                        }
+                        break;
+                    case "IFACE4":
+                        if (p.Length >= 4) iface = $"{p[1]} interface metric {p[2]}, forwarding {p[3]}";
+                        break;
+                    case "DNS4":
+                        if (p.Length >= 2) dns = p[1];
+                        break;
+                }
+            }
+
+            var hasTunRoute = routes.Any(r => string.Equals(r.Alias, CoreConfig.TunInterfaceName, StringComparison.OrdinalIgnoreCase));
+            var tunRoute = routes.FirstOrDefault(r => string.Equals(r.Alias, CoreConfig.TunInterfaceName, StringComparison.OrdinalIgnoreCase));
+            var tunUp = adapters.Any(a => a.StartsWith(CoreConfig.TunInterfaceName + " (", StringComparison.OrdinalIgnoreCase));
+            yield return (tunUp ? "info" : "warn",
+                tunUp
+                    ? $"tunnel adapter \"{CoreConfig.TunInterfaceName}\" is up" +
+                      (iface.Length > 0 ? $" ({iface})" : "") +
+                      (dns.Length > 0 ? $", DNS {dns}" : ", no DNS server set on it")
+                    : $"no adapter named \"{CoreConfig.TunInterfaceName}\" is up" +
+                      (tunEnabled ? " even though full tunnel is on — the core did not create it" : ""));
+
+            if (hasTunRoute)
+                yield return ("info", $"default route 0.0.0.0/0 via \"{tunRoute.Alias}\" with effective metric {tunRoute.Metric}");
+            else if (tunEnabled)
+                yield return ("error", "no default route points at the tunnel adapter — other programs are not being captured");
+
+            if (routes.Count > 1)
+            {
+                var ordered = routes.OrderBy(r => r.Metric).ThenBy(r => r.IfIndex).ToList();
+                var winner = ordered[0];
+                var tunWins = string.Equals(winner.Alias, CoreConfig.TunInterfaceName, StringComparison.OrdinalIgnoreCase);
+                yield return (hasTunRoute && !tunWins ? "error" : "info",
+                    "default-route competition: " + string.Join("; ", ordered.Select(r => r.Alias + " = " + r.Metric)) +
+                    (hasTunRoute && !tunWins
+                        ? $"; \"{winner.Alias}\" wins, so traffic leaves through the physical adapter instead of the tunnel"
+                        : ""));
+            }
+
+            yield return ("info", "adapters up: " + (adapters.Count == 0 ? "none readable" : string.Join("; ", adapters)));
+        }
+
+        private static List<string> RunPowerShell(string script, int timeoutMs)
+        {
+            var lines = new List<string>();
             try
             {
-                using var process = new System.Diagnostics.Process
+                var psi = new System.Diagnostics.ProcessStartInfo("powershell")
                 {
-                    StartInfo = new System.Diagnostics.ProcessStartInfo("powershell", "-NoProfile -Command \"Get-NetAdapter | Where-Object Status -eq 'Up' | ForEach-Object { $_.Name + '|' + $_.InterfaceDescription }\"")
-                    {
-                        RedirectStandardOutput = true,
-                        UseShellExecute = false,
-                        CreateNoWindow = true
-                    }
+                    UseShellExecute = false, CreateNoWindow = true,
+                    RedirectStandardOutput = true, RedirectStandardError = true
                 };
-                process.Start();
+                psi.ArgumentList.Add("-NoProfile");
+                psi.ArgumentList.Add("-NonInteractive");
+                psi.ArgumentList.Add("-EncodedCommand");
+                psi.ArgumentList.Add(Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script)));
+                using var process = System.Diagnostics.Process.Start(psi);
+                if (process is null) return lines;
                 var output = process.StandardOutput.ReadToEnd();
-                process.WaitForExit(4000);
-                adapters.AddRange(output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+                process.WaitForExit(timeoutMs);
+                lines.AddRange(output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
             }
             catch { }
-            var wintun = adapters.FirstOrDefault(a => a.Contains("wintun", StringComparison.OrdinalIgnoreCase) ||
-                                                     a.Contains("sing-box", StringComparison.OrdinalIgnoreCase) ||
-                                                     a.Contains("Foxify", StringComparison.OrdinalIgnoreCase));
-            yield return (wintun != null ? "info" : "warn",
-                wintun != null
-                    ? "tunnel adapter present: " + wintun
-                    : "no tunnel adapter is up on this machine" + (tunEnabled ? " even though full tunnel is on — the core did not create it" : ""));
-            yield return ("info", "adapters up: " + (adapters.Count == 0 ? "none readable" : string.Join("; ", adapters)));
+            return lines;
         }
     }
 

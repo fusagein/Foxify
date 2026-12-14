@@ -143,6 +143,43 @@ using (var json = System.Text.Json.JsonDocument.Parse(baseConfig))
     Check(!outbound.TryGetProperty("max_concurrent_streams", out _) && !outbound.TryGetProperty("idle_timeout", out _), "no custom HTTP/2 limits or timeout");
     Check(!json.RootElement.GetProperty("route").ToString().Contains("mtalk.google.com"), "no unrelated messaging port override");
 }
+// Full tunnel: the properties that make the difference between "captured" and "broken".
+var tunConfig = CoreConfig.Build(new Settings { TunEnabled = true, DnsProvider = "google", IpMode = "ipv4_only", BypassLocalNetwork = true },
+    new Candidate { Host = "edge.example", Port = 443 }, "dummy-pass", 9095);
+using (var tunJson = System.Text.Json.JsonDocument.Parse(tunConfig))
+{
+    var inbounds = tunJson.RootElement.GetProperty("inbounds");
+    System.Text.Json.JsonElement tun = default;
+    for (var i = 0; i < inbounds.GetArrayLength(); i++)
+        if (inbounds[i].GetProperty("type").GetString() == "tun") tun = inbounds[i];
+    Check(tun.ValueKind != System.Text.Json.JsonValueKind.Undefined, "TUN inbound present when full tunnel is on");
+    Check(tun.GetProperty("interface_name").GetString() == "Foxify", "TUN adapter has a stable name");
+    Check(tun.GetProperty("auto_route").GetBoolean() && tun.GetProperty("strict_route").GetBoolean(), "TUN routes and strictly controls the machine");
+    Check(tun.GetProperty("dns_mode").GetString() == "hijack", "TUN hijacks DNS");
+    Check(!tun.TryGetProperty("dns_address", out _), "TUN derives its DNS address instead of pinning it (pinning disables the address hijack)");
+    Check(!tun.TryGetProperty("stack", out _), "TUN leaves the deprecated stack option alone");
+    var route = tunJson.RootElement.GetProperty("route");
+    Check(route.GetProperty("auto_detect_interface").GetBoolean(), "route auto-detects the physical interface so the proxy does not loop");
+    var rules = route.GetProperty("rules");
+    var order = new List<string>();
+    for (var i = 0; i < rules.GetArrayLength(); i++)
+    {
+        var rule = rules[i];
+        if (rule.TryGetProperty("action", out var action) && action.GetString() == "sniff") order.Add("sniff");
+        if (rule.TryGetProperty("action", out action) && action.GetString() == "hijack-dns") order.Add("hijack");
+        if (rule.TryGetProperty("ip_cidr", out var cidr) && cidr.ToString().Contains("172.19.0.0/30")) order.Add("loop-reject");
+    }
+    Check(order.Count >= 3 && order[0] == "sniff" && order[1] == "hijack" && order[2] == "loop-reject",
+        "route rules sniff, then hijack DNS, then refuse packets aimed at the tunnel itself: " + string.Join(",", order));
+    var outbound = tunJson.RootElement.GetProperty("outbounds")[1];
+    Check(outbound.GetProperty("domain_resolver").GetProperty("strategy").GetString() == "ipv4_only",
+        "edge hostname resolves over IPv4 when the machine has IPv4");
+    var dnsServers = tunJson.RootElement.GetProperty("dns").GetProperty("servers");
+    Check(dnsServers[0].GetProperty("detour").GetString() == "direct-out", "host resolver leaves by the physical interface");
+    Check(dnsServers[1].GetProperty("detour").GetString() == "proxy-out" && dnsServers[1].GetProperty("type").GetString() == "https",
+        "DoH resolver is carried by the tunnel");
+    Check(tunJson.RootElement.GetProperty("dns").GetProperty("final").GetString() == "remote-dns", "ordinary names use the tunneled DoH resolver");
+}
 var fragSettings = new Settings { FragmentOnDpi = true };
 var fragConfig = CoreConfig.Build(fragSettings, new Candidate { Host = "edge.example", Port = 443 }, "dummy-pass", 9095);
 using (var fragJson = System.Text.Json.JsonDocument.Parse(fragConfig))

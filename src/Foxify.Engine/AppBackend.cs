@@ -144,7 +144,12 @@ public sealed class AppBackend : IDisposable
 
     public void AddLog(string level, string message)
     {
-        var entry = new LogEntry { Time = DateTime.Now.ToString("HH:mm:ss"), Level = level, Message = message };
+        var now = DateTime.Now;
+        var entry = new LogEntry
+        {
+            Time = now.ToString("HH:mm:ss"), Timestamp = now.ToString("yyyy-MM-dd HH:mm:ss"),
+            Level = level, Message = message
+        };
         lock (Logs) { Logs.Add(entry); if (Logs.Count > 600) Logs.RemoveAt(0); }
         LogAdded?.Invoke(entry);
     }
@@ -170,7 +175,7 @@ public sealed class AppBackend : IDisposable
         lock (Logs)
         {
             foreach (var entry in Logs)
-                text.AppendLine($"{entry.Time}  {entry.Level.ToUpperInvariant().PadRight(5)} {entry.Message}");
+                text.AppendLine($"{(entry.Timestamp.Length > 0 ? entry.Timestamp : entry.Time)}  {entry.Level.ToUpperInvariant().PadRight(5)} {entry.Message}");
         }
         return text.ToString();
     }
@@ -257,6 +262,8 @@ public sealed class AppBackend : IDisposable
                 livePass = await Guardian.FetchProxyPassAsync(); CheckCancelled();
                 activeSettings = Store.Settings.Clone();
                 if (activeSettings.BlockQuic443) AddLog("warn", "UDP 443 blocking enabled for troubleshooting; some apps may not work. No direct fallback is added.");
+                if (activeSettings.TunEnabled && Foxify.Engine.CoreConfig.UsesFallbackDoh(activeSettings))
+                    AddLog("info", "Full tunnel needs a resolvable DoH server; the selected DNS option has none, so Google DoH is used through the tunnel for this session.");
                 Volatile.Write(ref _startingEdges, generation);
                 try
                 {
@@ -525,11 +532,13 @@ public sealed class AppBackend : IDisposable
             Changed?.Invoke();
             return;
         }
-        var error = KillSwitch.Enable(settings.MixedPort, settings.BypassLocalNetwork);
+        var error = KillSwitch.Enable(settings.MixedPort, settings.BypassLocalNetwork, settings.TunEnabled, Core.CorePath);
         KillSwitchActive = error is null;
         KillSwitchError = error ?? "";
         if (error is null)
-            AddLog("success", "Kill switch armed: only the local proxy, DHCP and LAN can leave this device.");
+            AddLog("success", settings.TunEnabled
+                ? "Kill switch armed: only the tunnel, the tunnel core, the local proxy and DHCP can leave this device."
+                : "Kill switch armed: only the tunnel core, the local proxy, DHCP and LAN can leave this device.");
         else
             AddLog("error", "Kill switch could not be armed: " + error);
         Changed?.Invoke();

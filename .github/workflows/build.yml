@@ -35,6 +35,25 @@ jobs:
       - name: Run engine tests
         run: dotnet run --project tests/Foxify.Tests/Foxify.Tests.csproj -c Release --no-build
 
+  # The desktop config is a different document from the Android one, and a field the core
+  # rejects only shows up when it starts — which is the user's "connecting failed". This
+  # checks every settings combination against the real 1.14.2 core on Linux.
+  config:
+    name: desktop config validation
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the reference core
+        run: |
+          curl -fsSL --retry 3 -o /tmp/sing-box.tar.gz \
+            https://github.com/SagerNet/sing-box/releases/download/v1.14.2/sing-box-1.14.2-linux-amd64.tar.gz
+          tar -xzf /tmp/sing-box.tar.gz -C /tmp
+
+      - name: Validate every generated document
+        run: python3 scripts/validate-desktop-config.py /tmp/sing-box-1.14.2-linux-amd64/sing-box
+
   publish:
     name: windows single-file build
     needs: test

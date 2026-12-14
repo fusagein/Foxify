@@ -3,6 +3,9 @@
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Foxify.Engine</RootNamespace>
     <AssemblyName>Foxify.Engine</AssemblyName>
+    <Version>4.3.2</Version>
+    <AssemblyVersion>4.3.2.0</AssemblyVersion>
+    <FileVersion>4.3.2.0</FileVersion>
     <IsTrimmable>false</IsTrimmable>
   </PropertyGroup>
   <ItemGroup>

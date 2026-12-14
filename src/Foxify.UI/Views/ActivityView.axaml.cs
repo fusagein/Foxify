@@ -13,8 +13,12 @@
 // program. If not, see <https://www.gnu.org/licenses/>.
 
 using System;
+using System.Diagnostics;
+using System.IO;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -72,5 +76,64 @@ public partial class ActivityView : UserControl
     {
         if (_vm is null) return;
         _vm.Logs.Clear();
+    }
+
+    /// <summary>
+    /// Copies the complete log to the clipboard in one click, with the environment header
+    /// the engine already puts on it (version, elevation, tunnel mode, adapters, exit IP).
+    ///
+    /// That header is the reason this copies <c>DumpLog()</c> rather than the visible rows:
+    /// the rows are only what fit on screen and carry no machine details, so a pasted log
+    /// could not answer "is this an elevated process on the offending adapter?". If the
+    /// clipboard refuses — another program holding it open, or a remote session — the text
+    /// is written to a file and Explorer is opened on it, so the button never fails silently.
+    /// </summary>
+    private async void OnCopyLog(object? sender, RoutedEventArgs e)
+    {
+        if (_vm is null) return;
+        var text = _vm.Engine.DumpLog();
+        var copied = false;
+        try
+        {
+            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+            if (clipboard is not null)
+            {
+                await clipboard.SetTextAsync(text);
+                try { await clipboard.FlushAsync(); } catch { }
+                copied = true;
+            }
+        }
+        catch (Exception ex)
+        {
+            Trace.WriteLine("clipboard copy failed: " + ex.Message);
+        }
+        if (copied)
+        {
+            _vm.Engine.AddLog("info", "Log copied to the clipboard (" + text.Length + " characters).");
+            await FlashCopyNoticeAsync("Copied to clipboard");
+            return;
+        }
+        try
+        {
+            var dir = Path.Combine(_vm.Engine.Store.DataDir, "logs");
+            Directory.CreateDirectory(dir);
+            var file = Path.Combine(dir, $"foxify-{DateTime.Now:yyyyMMdd-HHmmss}.log");
+            await File.WriteAllTextAsync(file, text);
+            _vm.Engine.AddLog("warn", "The clipboard was busy, so the log was saved to " + file);
+            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{file}\"") { UseShellExecute = true });
+            await FlashCopyNoticeAsync("Saved to file");
+        }
+        catch (Exception ex)
+        {
+            _vm.Engine.AddLog("error", "Could not copy or save the log: " + ex.Message);
+        }
+    }
+
+    private async Task FlashCopyNoticeAsync(string what)
+    {
+        CopyNotice.Text = what;
+        CopyNotice.IsVisible = true;
+        await Task.Delay(2200);
+        CopyNotice.IsVisible = false;
     }
 }

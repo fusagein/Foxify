@@ -7,10 +7,10 @@
     <AssemblyName>Foxify</AssemblyName>
     <ApplicationIcon>Assets/foxy.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <!-- 4.3.0: works on restricted networks — region-block handling, upstream proxy, TLS fragmentation. -->
-    <Version>4.3.0</Version>
-    <AssemblyVersion>4.3.0.0</AssemblyVersion>
-    <FileVersion>4.3.0.0</FileVersion>
+    <!-- 4.3.2: full tunnel rebuilt on the core's own routing and DNS hijack; one-click log copy. -->
+    <Version>4.3.2</Version>
+    <AssemblyVersion>4.3.2.0</AssemblyVersion>
+    <FileVersion>4.3.2.0</FileVersion>
     <Product>Foxify</Product>
     <Company>Foxify</Company>
     <Authors>fusagein</Authors>

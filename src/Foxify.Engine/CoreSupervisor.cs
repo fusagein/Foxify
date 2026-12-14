@@ -15,6 +15,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Net.Sockets;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -46,6 +47,9 @@ public sealed class CoreSupervisor
     public event Action<string>? Exited;
 
     public bool IsRunning { get { lock (_gate) return _process is { HasExited: false }; } }
+
+    /// <summary>Full path of the unpacked core binary (used by the kill switch rule).</summary>
+    public string CorePath => Path.Combine(_dataDir, "core", "sing-box.exe");
     public long ConnectedSeconds => IsRunning ? (long)(DateTimeOffset.UtcNow - _startedAt).TotalSeconds : 0;
 
     private readonly Func<string, Stream?> _asset;
@@ -57,8 +61,15 @@ public sealed class CoreSupervisor
         _asset = asset;
     }
 
-    private void Emit(string level, string message) =>
-        Log?.Invoke(new LogEntry { Time = DateTime.Now.ToString("HH:mm:ss"), Level = level, Message = message });
+    private void Emit(string level, string message)
+    {
+        var now = DateTime.Now;
+        Log?.Invoke(new LogEntry
+        {
+            Time = now.ToString("HH:mm:ss"), Timestamp = now.ToString("yyyy-MM-dd HH:mm:ss"),
+            Level = level, Message = message
+        });
+    }
 
     public async Task<(string corePath, string wintunPath)> EnsureCoreAsync()
     {
@@ -69,6 +80,24 @@ public sealed class CoreSupervisor
         await UnpackAsync("core/sing-box.exe", corePath);
         await UnpackAsync("core/wintun.dll", wintunPath);
         return (corePath, wintunPath);
+    }
+
+    /// <summary>
+    /// True when the tunnel adapter exists and is up. The check is deliberately about the
+    /// adapter and nothing else: `auto_route` adds its routes in the same start stage that
+    /// creates the adapter, so an adapter that is up means the routes were added. What a
+    /// gateway address cannot tell you is whether the route won, and that is what the
+    /// diagnostics' route report is for (it reads the actual 0.0.0.0/0 metric).
+    /// </summary>
+    private static bool TunAdapterReady()
+    {
+        try
+        {
+            return System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()
+                .Any(n => string.Equals(n.Name, CoreConfig.TunInterfaceName, StringComparison.OrdinalIgnoreCase)
+                          && n.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up);
+        }
+        catch { return false; }
     }
 
     private async Task UnpackAsync(string assetName, string path)
@@ -136,14 +165,35 @@ public sealed class CoreSupervisor
 
             // Wait for the inbound socket; spawning a process alone is not readiness.
             var until = DateTime.UtcNow.AddSeconds(10);
+            var open = false;
             while (DateTime.UtcNow < until)
             {
                 if (proc.HasExited) throw new Exception("The tunnel core exited before it was ready.");
-                try { using var socket = new TcpClient(); await socket.ConnectAsync("127.0.0.1", s.MixedPort).WaitAsync(TimeSpan.FromMilliseconds(250)); return true; }
+                try { using var socket = new TcpClient(); await socket.ConnectAsync("127.0.0.1", s.MixedPort).WaitAsync(TimeSpan.FromMilliseconds(250)); open = true; break; }
                 catch (SocketException) { await Task.Delay(150); }
                 catch (TimeoutException) { await Task.Delay(150); }
             }
-            throw new Exception("Timed out waiting for the local proxy.");
+            if (!open) throw new Exception("Timed out waiting for the local proxy.");
+
+            // The mixed port coming up proves the *proxy* is listening; in full-tunnel mode
+            // the point of the connection is the adapter and its default route, and those
+            // are configured in a later start stage (the core logs "started at <name>"
+            // only after both). Reporting "connected" while the adapter is still missing
+            // is exactly the failure the user saw: everything looked fine and nothing was
+            // routed. Wait for the adapter to be up, and say so if it never appears.
+            if (s.TunEnabled)
+            {
+                var tunUntil = DateTime.UtcNow.AddSeconds(10);
+                while (DateTime.UtcNow < tunUntil)
+                {
+                    if (proc.HasExited) throw new Exception("The tunnel core exited while the tunnel adapter was starting.");
+                    if (TunAdapterReady()) return true;
+                    await Task.Delay(150);
+                }
+                throw new Exception($"The tunnel adapter \"{CoreConfig.TunInterfaceName}\" did not come up. " +
+                                    "Another VPN client or a leftover adapter may be holding it; run Repair, then connect again.");
+            }
+            return true;
         }
         catch (Exception ex)
         {

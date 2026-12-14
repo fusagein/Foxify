@@ -61,6 +61,10 @@ public sealed class ConnectivityMonitor : IDisposable
             {
                 if (nic.OperationalStatus != OperationalStatus.Up) continue;
                 if (nic.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel) continue;
+                // The tunnel adapter is ours: it appears and disappears with the core, and a
+                // signature that included it would report "the network changed" every time
+                // the tunnel starts or stops — an endless reconnect loop.
+                if (string.Equals(nic.Name, CoreConfig.TunInterfaceName, StringComparison.OrdinalIgnoreCase)) continue;
                 var properties = nic.GetIPProperties();
                 var hasAddress = false;
                 foreach (var address in properties.UnicastAddresses)
