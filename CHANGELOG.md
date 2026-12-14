@@ -13,7 +13,8 @@ and the project uses [semantic versioning](https://semver.org/).
   Windows build (`Assets/LICENSE.txt`, embedded in `Foxify.exe`) and inside every APK
   (`assets/LICENSE.txt`), the Settings footer and the Android About screen say GPL-3.0, and
   the README, `THIRD-PARTY-NOTICES.md`, `android/README.md` and the csproj `Copyright` field
-  match. Third-party components keep their own licences (Avalonia MIT, Tabler Icons MIT,
+  match. On Windows the licence is also written to `%APPDATA%\Foxify\LICENSE.txt` on first
+  launch, so it is readable without unpacking the executable. Third-party components keep their own licences (Avalonia MIT, Tabler Icons MIT,
   Inter OFL-1.1, sing-box GPL-3.0, Wintun).
 
 ## [4.3.0] — 2026-12-14

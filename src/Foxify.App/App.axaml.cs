@@ -14,6 +14,7 @@
 
 using System;
 using System.Diagnostics;
+using System.IO;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -58,6 +59,10 @@ public partial class App : Application
             _ => null
         };
 
+        // GPL-3.0 requires the licence to travel with the binary: write it next to the
+        // user's data on first launch so it is readable without unpacking the executable.
+        WriteLicenceCopy();
+
         _backend = new AppBackend();
 
         _window = new MainWindow();
@@ -73,6 +78,28 @@ public partial class App : Application
             _ = Task.Run(async () => await _backend.ConnectAsync().ConfigureAwait(false));
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary>
+    /// Drops <c>LICENSE.txt</c> (the full GPL-3.0 text, embedded as an Avalonia resource)
+    /// into the Foxify data directory. Failure is not fatal — the licence is also in the
+    /// executable and in the repository — so it is swallowed.
+    /// </summary>
+    private static void WriteLicenceCopy()
+    {
+        try
+        {
+            var directory = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Foxify");
+            Directory.CreateDirectory(directory);
+            using var source = AssetLoader.Open(new Uri("avares://Foxify/Assets/LICENSE.txt"));
+            using var target = File.Create(Path.Combine(directory, "LICENSE.txt"));
+            source.CopyTo(target);
+        }
+        catch
+        {
+            // Never block startup over a documentation file.
+        }
     }
 
     private void CreateTray()
