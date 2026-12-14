@@ -70,6 +70,7 @@ fun DiagnosticsScreen(
                 StatRow("sing-box", state.coreVersion.ifEmpty { "not loaded" })
                 StatRow("Go runtime", state.goVersion)
                 StatRow("Edge protocol", state.coreProtocol.ifEmpty { "not probed yet" })
+                StatRow("Platform resolver", state.platformDns.ifEmpty { "not probed yet" })
                 StatRow("Command channel", state.channel)
                 StatRow("Core proxy proof", state.proof.ifEmpty { "not proved yet" })
                 StatRow("Tunnel", when (state.phase) {

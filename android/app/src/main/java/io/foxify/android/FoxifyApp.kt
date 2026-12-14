@@ -31,6 +31,10 @@ class FoxifyApp : Application() {
     override fun onCreate() {
         super.onCreate()
         install(this)
+        // Watch the physical network from the first moment: both the core's default
+        // interface monitor and the platform DNS resolver need it, and asking
+        // ConnectivityManager.activeNetwork while the VPN is up returns the VPN itself.
+        io.foxify.android.engine.UnderlyingNetwork.install(this)
 
         // The previous run's evidence, if it died: the core's own log first (it explains a
         // native abort), then our Java-level report on top of it.

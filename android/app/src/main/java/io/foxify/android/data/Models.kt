@@ -7,12 +7,44 @@ import kotlinx.serialization.Serializable
 data class Settings(
     val countryCode: String = "REC",
     val cityCode: String = "",
-    val dnsProvider: String = "mozilla",       // mozilla | cloudflare | quad9 | custom
+    /**
+     * Where names are resolved while the tunnel is up.
+     *
+     * Default is Cloudflare over DoH, carried through the tunnel (the DoH connection is
+     * dialed by proxy-out, so the resolver sees the exit's address, not the device's).
+     * `system` sends lookups to the phone's own resolver on the physical network: fine
+     * for bootstrapping the edge, but in a country whose ISP resolver is filtered it
+     * returns poisoned addresses and the tunnel then dials those. That is why it is no
+     * longer the default.
+     */
+    val dnsProvider: String = "cloudflare",    // system | cloudflare | quad9 | custom
     val customDoh: String = "",
     val mtu: Int = 9000,
     val ipv6: Boolean = true,
     val bypassLan: Boolean = true,
     val blockQuic: Boolean = false,
+    /**
+     * Split the TLS ClientHello to the edge across several TCP segments.
+     *
+     * Iranian ISPs (MCI/TCI) drop a ClientHello carrying an unknown SNI, and the
+     * measurement from net4people/bbs#489 is that fragmentation defeats it. sing-box's
+     * `tls.fragment` splits at random positions inside the SNI; the Windows client has
+     * had this switch for a while and the Android one never did.
+     */
+    val fragmentOnDpi: Boolean = false,
+    /** Also split TLS records themselves (`tls.record_fragment`). */
+    val recordFragment: Boolean = false,
+    /**
+     * Optional upstream proxy for the control plane only: `http://host:port` or
+     * `socks5://host:port`, empty for direct.
+     *
+     * Mozilla answers an Iranian IP on `vpn.mozilla.org` with HTTP 451
+     * (`unavailable_in_region`) while the MASQUE edges are reachable directly. The
+     * control plane (Firefox Accounts + Guardian token) is the only part that has to
+     * cross that block, so it is the only part that uses this proxy. The tunnel itself
+     * never goes through it.
+     */
+    val upstreamProxy: String = "",
     val autoReconnect: Boolean = true,
     val connectOnLaunch: Boolean = false,
     val splitTunnelBypass: Boolean = true,

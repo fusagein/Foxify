@@ -74,6 +74,15 @@ object CoreConfig {
                 // tunnel for us.
                 put("final", if (dohServer(settings) != null) "remote-dns" else "local-dns")
                 put("disable_cache", false)
+                /*
+                 * With IPv6 turned off the tunnel has no IPv6 route at all, so a resolver
+                 * that answers AAAA first sends the edge dial at an address the device
+                 * cannot reach — the classic "tunnel comes up, nothing loads" on a network
+                 * where IPv6 is broken or absent (all Iranian ISPs disable it). Telling
+                 * the DNS module to answer A only makes the edge resolution match the
+                 * routes the tunnel actually has.
+                 */
+                if (!settings.ipv6) put("strategy", "ipv4_only")
             })
 
             put("inbounds", buildJsonArray {
@@ -159,6 +168,23 @@ object CoreConfig {
                     put("tls", buildJsonObject {
                         put("enabled", true)
                         put("server_name", edge.host)
+                        /*
+                         * Fragmentation. Iranian networks (MCI/TCI) drop a TLS
+                         * ClientHello that carries an SNI they do not recognise; sing-box's
+                         * tls.fragment splits the handshake across several TCP segments at
+                         * random positions inside the server name, and record_fragment
+                         * splits the TLS records themselves. Both are honoured on this
+                         * outbound: the http outbound dials through the TLS dialer built in
+                         * common/tls/client.go, which wraps the connection before the
+                         * handshake. Verified in both core builds (1.14.2 and the Foxify
+                         * core) — both carry `fragment` and `record_fragment` in
+                         * OutboundTLSOptions.
+                         *
+                         * Off by default: with nothing inspecting handshakes it only costs
+                         * one extra segment.
+                         */
+                        if (settings.fragmentOnDpi) put("fragment", true)
+                        if (settings.recordFragment) put("record_fragment", true)
                     })
                 })
             })
@@ -219,6 +245,8 @@ object CoreConfig {
             "cloudflare" -> "https://1.1.1.1/dns-query"
             "quad9" -> "https://9.9.9.9/dns-query"
             "custom" -> settings.customDoh.trim()
+            // "mozilla" (older builds stored it) and "system" both mean the platform
+            // resolver: no DoH server.
             else -> return null
         }
         if (!url.startsWith("https://")) return null

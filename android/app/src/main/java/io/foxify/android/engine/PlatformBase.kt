@@ -92,7 +92,20 @@ abstract class PlatformBase(
 
     override fun clearDNSCache() = Unit
 
-    override fun localDNSTransport(): LocalDNSTransport? = null
+    /**
+     * The host's resolver for `type: "local"` DNS servers.
+     *
+     * This used to return null, which made libbox fall back to its internal local
+     * transport reading `/etc/resolv.conf` — a file Android does not have — and then to
+     * `127.0.0.1:53`, the device's own loopback, i.e. the tunnel's DNS hijack. Every
+     * lookup looped and the edge hostname never resolved. See [LocalResolver].
+     *
+     * Built once and shared: the channel server and the config validation both call this,
+     * and each instance registers a network callback.
+     */
+    override fun localDNSTransport(): LocalDNSTransport? = resolver
+
+    private val resolver: LocalResolver by lazy { LocalResolver.shared(context) }
 
     override fun lookupSFTPServer(): String = ""
     override fun readSystemSSHHostKey(): String = ""

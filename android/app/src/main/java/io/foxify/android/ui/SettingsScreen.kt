@@ -93,6 +93,25 @@ fun SettingsScreen(
                     }
                 }
                 Divider(inset = 14.dp)
+                /*
+                 * Fragmentation. Iranian ISPs drop a TLS ClientHello carrying an SNI they
+                 * do not recognise; splitting the handshake across several TCP segments is
+                 * the measured workaround (net4people/bbs#489), and sing-box implements it
+                 * on the outbound TLS of the edge connection. Record fragmentation is the
+                 * stronger variant for networks that reassemble TCP but inspect records.
+                 */
+                SettingRow("Fragment TLS handshake", "Split the ClientHello — for DPI that drops it") {
+                    Toggle(state.settings.fragmentOnDpi) { value ->
+                        onUpdate { it.copy(fragmentOnDpi = value) }
+                    }
+                }
+                Divider(inset = 14.dp)
+                SettingRow("Fragment TLS records", "Also split each TLS record to the edge") {
+                    Toggle(state.settings.recordFragment) { value ->
+                        onUpdate { it.copy(recordFragment = value) }
+                    }
+                }
+                Divider(inset = 14.dp)
                 SettingRow("IPv6", "Route IPv6 inside the tunnel instead of leaking it") {
                     Toggle(state.settings.ipv6) { value ->
                         onUpdate { it.copy(ipv6 = value) }
@@ -120,6 +139,33 @@ fun SettingsScreen(
         }
 
         Spacer(Modifier.height(16.dp))
+        SectionLabel("Restricted networks")
+        Surface(Modifier.fillMaxWidth(), color = Fx.Surface, radius = Fx.RMd) {
+            Column(Modifier.padding(14.dp)) {
+                Text("Upstream proxy (control plane)", style = FxType.Body)
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    "http://host:port or socks5://host:port. Used only for sign-in and the proxy pass, " +
+                        "never by the tunnel. Needed when Mozilla refuses your region (HTTP 451).",
+                    style = FxType.Dim.copy(lineHeight = 16.sp)
+                )
+                Spacer(Modifier.height(10.dp))
+                UpstreamProxyField(state.settings.upstreamProxy) { text ->
+                    onUpdate { it.copy(upstreamProxy = text) }
+                }
+                if (state.settings.upstreamProxy.isNotBlank() &&
+                    !io.foxify.android.data.Http.validUpstream(state.settings.upstreamProxy)
+                ) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Not a valid proxy address yet — it will be ignored until it looks like host:port.",
+                        style = FxType.Dim.copy(color = Fx.Warn, lineHeight = 16.sp)
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
         SectionLabel("Interface")
         Surface(Modifier.fillMaxWidth(), color = Fx.Surface, radius = Fx.RMd) {
             Column {
@@ -132,10 +178,10 @@ fun SettingsScreen(
                     Text("Where names are resolved while connected", style = FxType.Dim)
                     Spacer(Modifier.height(10.dp))
                     val options = listOf(
-                        "mozilla" to "Mozilla (unencrypted via edge)",
-                        "cloudflare" to "Cloudflare 1.1.1.1 (DoH)",
-                        "quad9" to "Quad9 9.9.9.9 (DoH)",
-                        "custom" to "Custom DoH endpoint"
+                        "cloudflare" to "Cloudflare 1.1.1.1 (DoH, through the tunnel)",
+                        "quad9" to "Quad9 9.9.9.9 (DoH, through the tunnel)",
+                        "custom" to "Custom DoH endpoint (through the tunnel)",
+                        "system" to "System resolver (on the physical network)"
                     )
                     for ((value, label) in options) {
                         Row(
@@ -365,6 +411,32 @@ private fun MixedPortRow(settings: Settings, onPort: (Int) -> Unit) {
                 TablerIcon(Tabler.ChevronRight, size = 14.dp, tint = Fx.Text3)
             }
         }
+    }
+}
+
+@Composable
+private fun UpstreamProxyField(value: String, onChange: (String) -> Unit) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(38.dp)
+            .clip(RoundedCornerShape(Fx.RSm))
+            .background(Fx.Inset)
+            .border(1.dp, Fx.Line, RoundedCornerShape(Fx.RSm))
+            .padding(horizontal = 10.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        if (value.isEmpty()) {
+            Text("socks5://127.0.0.1:10808", style = FxType.Dim.copy(fontSize = 12.sp))
+        }
+        BasicTextField(
+            value = value,
+            onValueChange = onChange,
+            singleLine = true,
+            textStyle = FxType.Body.copy(fontSize = 12.sp),
+            cursorBrush = SolidColor(Fx.Accent),
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 

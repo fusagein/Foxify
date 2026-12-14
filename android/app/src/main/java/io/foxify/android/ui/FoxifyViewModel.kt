@@ -64,6 +64,8 @@ data class UiState(
     val chart: List<Pair<String, Long>> = emptyList(),
     val logs: List<String> = emptyList(),
     val coreVersion: String = "",
+    /** Where `type: local` DNS queries leave: physical interface and its resolvers. */
+    val platformDns: String = "",
     val goVersion: String = "",
     val coreProtocol: String = "",
     val channel: String = "idle",
@@ -134,7 +136,8 @@ class FoxifyViewModel(app: Application) : AndroidViewModel(app) {
             it.copy(
                 coreVersion = SingBox.version,
                 goVersion = SingBox.goVersion,
-                coreProtocol = SingBox.protocol
+                coreProtocol = SingBox.protocol,
+                platformDns = io.foxify.android.engine.LocalResolver.describe(getApplication())
             )
         }
     }
@@ -143,6 +146,9 @@ class FoxifyViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun refreshFromStore() {
         val settings = store.settings
+        // The control plane reads the upstream proxy from Http; push the stored value
+        // once per read so a proxy saved in a previous session is live from launch.
+        io.foxify.android.data.Http.setUpstream(settings.upstreamProxy)
         val favourites = settings.favoriteCountries.split(',').filter { it.isNotBlank() }.toSet()
         _state.update {
             it.copy(
@@ -270,6 +276,7 @@ class FoxifyViewModel(app: Application) : AndroidViewModel(app) {
     /** Re-applies settings to a live tunnel, on the new edge. */
     fun applySettings(settings: Settings) {
         store.settings = settings
+        io.foxify.android.data.Http.setUpstream(settings.upstreamProxy)
         _state.update { it.copy(settings = settings) }
         if (CoreController.phase.value != CoreController.Phase.Connected) return
         viewModelScope.launch {

@@ -48,6 +48,23 @@ public sealed class Guardian
     private async Task<ProxyPass> FetchPassAsync(string token)
     {
         var (body, status, resp) = await DoAsync("GET", Endpoint + "/api/v1/fpn/token", token).ConfigureAwait(false);
+        if (status == 451)
+        {
+            // The CDN edge in front of Guardian refuses the region for this literal path
+            // before the request reaches the origin. A doubled leading slash does not
+            // match the edge rule while the origin still routes it to the same handler —
+            // the same trick the Arman client found and ships (guardian/region_recovery.go).
+            // It costs one request and needs no proxy, so it is tried first.
+            resp.Dispose();
+            (body, status, resp) = await DoAsync("GET", Endpoint + "//api/v1/fpn/token", token).ConfigureAwait(false);
+            if (status == 451)
+            {
+                // Still refused: the block is at the origin too. The proxy is the only
+                // remaining route, and the message says so.
+                resp.Dispose();
+                throw new GuardianRequestException(RegionBlockedMessage(), status);
+            }
+        }
         using var response = resp;
         if (status is 401 or 403) throw new TokenRejectedException();
         if (status == 429)
@@ -96,6 +113,22 @@ public sealed class Guardian
         catch { }
         return ent;
     }
+
+    /// <summary>
+    /// What to tell a user whose network Mozilla refuses.
+    ///
+    /// HTTP 451 from vpn.mozilla.org is not a client bug and not a bad password: Mozilla
+    /// (or the CDN in front of it) declines the region the request came from. The MASQUE
+    /// edges are reachable from the same network — it is the token request that is
+    /// refused. The way out is to send only the control plane over an upstream proxy,
+    /// which is a setting on the Settings screen.
+    /// </summary>
+    private string RegionBlockedMessage() => RegionBlockText(!string.IsNullOrWhiteSpace(_fxa.UpstreamProxy));
+
+    /// <summary>Separated so the wording is testable without a live account.</summary>
+    public static string RegionBlockText(bool upstreamConfigured) => upstreamConfigured
+        ? "Mozilla refuses this region (HTTP 451) and the upstream proxy did not get around it. Check that the proxy is running and reachable."
+        : "Mozilla refuses this region (HTTP 451 unavailable_in_region). The VPN servers are reachable; it is the control plane that is blocked. Set an upstream proxy in Settings and try again.";
 
     private static long HeaderLong(HttpResponseMessage resp, params string[] names)
     {

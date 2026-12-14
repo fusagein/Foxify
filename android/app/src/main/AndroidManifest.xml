@@ -3,6 +3,14 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!--
+      Lets the host watch the physical default network separately from the VPN network,
+      which is what the core's `type: local` resolver queries on (LocalResolver.kt). On
+      Android 9-11 that is `requestNetwork`, which the platform gates behind this normal
+      (non-runtime) permission. Without it the resolver still works through the
+      all-networks fallback, but the callback path is the reliable one.
+    -->
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />

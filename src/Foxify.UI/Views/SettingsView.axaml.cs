@@ -51,6 +51,17 @@ public partial class SettingsView : UserControl
     private void OnSave(object? sender, RoutedEventArgs e)
     {
         if (Vm is not { } vm) return;
+        // A malformed upstream proxy would make every control-plane request fail with a
+        // message that names neither the field nor the typo, so it is refused here and
+        // the previous valid value is loaded back into the editor.
+        if (!Foxify.Engine.SettingsValidation.ValidUpstreamProxy(vm.SettingsDraft.UpstreamProxy))
+        {
+            vm.Engine.AddLog("error",
+                "Upstream proxy must look like http://host:port or socks5://host:port. Nothing was saved.");
+            vm.LoadSettingsDraft();
+            Sync();
+            return;
+        }
         vm.SaveSettingsNow();
         ElevationNotice.IsVisible = !vm.Engine.IsElevated && vm.SettingsDraft.KillSwitch;
     }

@@ -199,6 +199,16 @@
               <ToggleSwitch Grid.Column="1" IsChecked="{Binding SettingsDraft.BypassLocalNetwork, Mode=TwoWay}"
                             OnContent="" OffContent="" VerticalAlignment="Center" />
             </Grid>
+
+            <Grid ColumnDefinitions="*,200" Margin="0,10,0,0">
+              <StackPanel Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="Upstream proxy (control plane)" FontSize="12.5" />
+                <TextBlock Text="http://host:port or socks5://host:port — used only for sign-in and the proxy pass, never by the tunnel. Needed when Mozilla refuses your region (HTTP 451)."
+                           Classes="dim" FontSize="10.5" TextWrapping="Wrap" />
+              </StackPanel>
+              <TextBox Grid.Column="1" x:Name="UpstreamBox" Text="{Binding SettingsDraft.UpstreamProxy, Mode=TwoWay}"
+                       PlaceholderText="socks5://127.0.0.1:10808" />
+            </Grid>
           </StackPanel>
         </Border>
 

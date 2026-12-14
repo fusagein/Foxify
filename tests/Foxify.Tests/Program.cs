@@ -43,6 +43,19 @@ Check(FavoriteLocations.Toggle("", "deu") == "DEU", "favorite add legacy three-l
 Check(FavoriteLocations.Toggle("DEU", "DEU") == "", "favorite remove");
 Check(FavoriteLocations.Contains("DEU,USA", "usa"), "favorite contains case-insensitive");
 Check(FavoriteLocations.Toggle("DEU", "REC") == "DEU" && FavoriteLocations.Toggle("DEU", "bad!") == "DEU", "invalid favorite ignored");
+Check(SettingsValidation.ValidUpstreamProxy(""), "empty upstream proxy allowed (direct control plane)");
+Check(SettingsValidation.ValidUpstreamProxy("socks5://127.0.0.1:10808"), "socks5 upstream proxy accepted");
+Check(SettingsValidation.ValidUpstreamProxy("http://192.168.1.5:8080"), "http upstream proxy accepted");
+Check(SettingsValidation.ValidUpstreamProxy("127.0.0.1:10809"), "bare host:port upstream proxy accepted as http");
+Check(!SettingsValidation.ValidUpstreamProxy("ftp://host:21") &&
+      !SettingsValidation.ValidUpstreamProxy("http://host:99999") &&
+      !SettingsValidation.ValidUpstreamProxy("not a proxy") &&
+      !SettingsValidation.ValidUpstreamProxy("http://user:pw@host:8080"), "malformed upstream proxy rejected");
+Check(Guardian.RegionBlockText(false).Contains("451") && Guardian.RegionBlockText(false).Contains("upstream proxy") && Guardian.RegionBlockText(true).Contains("upstream proxy"), "region block message names the cause and the fix");
+var proxyUri = Foxify.Engine.FirefoxAccounts.ParseProxy("socks5://127.0.0.1:10808") as System.Net.WebProxy;
+Check(proxyUri is not null && proxyUri.Address!.Scheme == "socks5" && proxyUri.Address.Port == 10808, "socks5 setting maps to a SOCKS5 WebProxy");
+var httpProxy = Foxify.Engine.FirefoxAccounts.ParseProxy("127.0.0.1:8080") as System.Net.WebProxy;
+Check(httpProxy is not null && httpProxy.Address!.Scheme == "http" && httpProxy.Address.Port == 8080, "bare host:port setting maps to an HTTP WebProxy");
 Check(SettingsValidation.ValidDoh(""), "empty DoH allowed");
 Check(SettingsValidation.ValidDoh("https://dns.example/dns-query"), "complete HTTPS DoH allowed");
 Check(!SettingsValidation.ValidDoh("https://"), "incomplete DoH rejected");

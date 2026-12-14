@@ -624,6 +624,11 @@ public sealed class AppBackend : IDisposable
     public void SaveSettings(Settings s)
     {
         Store.SaveSettings(s);
+        // The control-plane client caches its HttpClient; drop it so a changed upstream
+        // proxy is picked up on the very next Guardian or Firefox Accounts request.
+        Fxa.ReloadProxy();
+        if (!string.IsNullOrWhiteSpace(s.UpstreamProxy))
+            AddLog("info", "Control plane will use the upstream proxy " + s.UpstreamProxy.Trim());
         AddLog("info", "Settings saved");
         Changed?.Invoke();
     }

@@ -27,7 +27,6 @@ public sealed class FirefoxAccounts
     private const string SessionDestroyUrl = "https://api.accounts.firefox.com/v1/session/destroy";
 
     private readonly Store _store;
-    private readonly HttpClient _http;
     private readonly object _gate = new();
     private PendingLogin? _pending;
     private int _authEpoch;
@@ -35,19 +34,88 @@ public sealed class FirefoxAccounts
 
     private sealed record PendingLogin(string SessionToken, string Uid, string Email);
 
+    /// <summary>
+    /// The control-plane HTTP client, rebuilt when the upstream proxy setting changes.
+    ///
+    /// <c>UseProxy</c> stays <c>false</c> for a direct request — control-plane traffic
+    /// must never go through the local tunnel or the Windows system proxy, which can both
+    /// point back at Foxify. But an Iranian network needs one exception: Mozilla answers
+    /// the Guardian token request with HTTP 451 while the MASQUE edges are reachable, so
+    /// the user can name one upstream proxy (their own v2rayN / sing-box / another
+    /// machine). When they do, <c>UseProxy</c> is <c>true</c> with a <see cref="WebProxy"/>
+    /// built from that exact address and no other implicit proxy is consulted.
+    ///
+    /// The client is rebuilt rather than mutated because HttpClientHandler's proxy cannot
+    /// be changed once a request has gone through it, and settings can be saved while
+    /// the app is running.
+    /// </summary>
+    private HttpClient? _http;
+    private string _httpProxyKey = "\u0000";
+
     public FirefoxAccounts(Store store)
     {
         _store = store;
-        var handler = new HttpClientHandler
-        {
-            UseProxy = false,                 // control-plane traffic must never use the tunnel
-            AllowAutoRedirect = false,
-            CookieContainer = new CookieContainer()
-        };
-        _http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(60) };
     }
 
-    internal HttpClient Http => _http;
+    /// <summary>The configured upstream proxy, or empty for a direct control plane.</summary>
+    public string UpstreamProxy => _store.Settings.UpstreamProxy ?? "";
+
+    internal HttpClient Http
+    {
+        get
+        {
+            var configured = UpstreamProxy.Trim();
+            if (_http is not null && _httpProxyKey == configured) return _http;
+            lock (_gate)
+            {
+                if (_http is not null && _httpProxyKey == configured) return _http;
+                _http?.Dispose();
+                var handler = new HttpClientHandler
+                {
+                    UseProxy = configured.Length > 0,
+                    AllowAutoRedirect = false,
+                    CookieContainer = new CookieContainer()
+                };
+                if (configured.Length > 0)
+                {
+                    var proxy = ParseProxy(configured);
+                    handler.Proxy = proxy;
+                }
+                _http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(60) };
+                _httpProxyKey = configured;
+                return _http;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Settings text -> <see cref="WebProxy"/>. <c>socks5://host:port</c> becomes a
+    /// SOCKS5 proxy; <c>http://host:port</c> or bare <c>host:port</c> an HTTP proxy.
+    /// Throws for malformed text so a typo is reported instead of being silently ignored.
+    /// </summary>
+    public static IWebProxy ParseProxy(string text)
+    {
+        if (!SettingsValidation.TryUpstreamProxy(text, out var uri) || uri is null)
+            throw new Exception("Upstream proxy must be http://host:port or socks5://host:port.");
+        var native = uri.Scheme == "socks5";
+        var host = uri.Host.Trim('[', ']');
+        var address = new Uri($"{(native ? "socks5" : "http")}://{host}:{uri.Port}");
+        return new WebProxy(address) { BypassProxyOnLocal = false };
+    }
+
+    /// <summary>
+    /// Invalidates the cached client so the next request picks up a freshly saved
+    /// upstream proxy. Called after settings are saved.
+    /// </summary>
+    public void ReloadProxy()
+    {
+        lock (_gate)
+        {
+            _http?.Dispose();
+            _http = null;
+            _httpProxyKey = "\u0000";
+        }
+    }
     internal string UserAgent => string.IsNullOrWhiteSpace(_store.Settings.UserAgent)
         ? "MozillaVPN/2.24.0 (sys:windows 10.0)" : _store.Settings.UserAgent;
 
@@ -66,7 +134,7 @@ public sealed class FirefoxAccounts
         if (extra is not null)
             foreach (var kv in extra) req.Headers.TryAddWithoutValidation(kv.Key, kv.Value);
 
-        using var resp = await _http.SendAsync(req).ConfigureAwait(false);
+        using var resp = await Http.SendAsync(req).ConfigureAwait(false);
         var text = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
         var status = (int)resp.StatusCode;
         if (status >= 400)
@@ -244,7 +312,7 @@ public sealed class FirefoxAccounts
             req.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
             req.Headers.TryAddWithoutValidation("Authorization", hawk);
             req.Content = new StringContent("{}", Encoding.UTF8, "application/json");
-            using var resp = await _http.SendAsync(req);
+            using var resp = await Http.SendAsync(req);
         }
         catch { }
     }
@@ -321,7 +389,7 @@ public sealed class FirefoxAccounts
                 using var req = new HttpRequestMessage(HttpMethod.Post, "https://api.accounts.firefox.com/v1/oauth/destroy");
                 req.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
                 req.Content = new StringContent(body, Encoding.UTF8, "application/json");
-                using var _ = _http.Send(req);
+                using var _ = Http.Send(req);
             }
         }
         catch { }

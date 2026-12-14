@@ -54,11 +54,22 @@ class Guardian(private val store: Store, private val accounts: FxAccounts) {
     }
 
     private suspend fun pass(token: String): ProxyPass {
-        val (status, body) = get("/api/v1/fpn/token", token)
+        var (status, body) = get("/api/v1/fpn/token", token)
+        if (status == 451) {
+            // The CDN edge in front of Guardian refuses the region for this literal path
+            // before the request reaches the origin. A doubled leading slash does not
+            // match the edge rule while the origin still routes it to the same handler —
+            // the trick the Arman client ships (guardian/region_recovery.go). One extra
+            // request, no proxy needed, so it is tried first.
+            val retried = get("//api/v1/fpn/token", token)
+            status = retried.first
+            body = retried.second
+        }
         when (status) {
             200 -> Unit
             401, 403 -> throw Refused("Mozilla rejected this session. Sign in again.")
             429 -> throw Refused("Your Firefox VPN allowance may be used up, or Guardian is rate limiting. Try again shortly.")
+            451 -> throw Refused(regionBlockedMessage())
             else -> throw Refused("Could not obtain a proxy pass (HTTP $status).")
         }
         val root = json.parseToJsonElement(body).jsonObject
@@ -95,6 +106,23 @@ class Guardian(private val store: Store, private val accounts: FxAccounts) {
         } catch (ex: ApiException) {
             ex.status to ex.body
         }
+
+    /**
+     * What to tell a user whose network Mozilla refuses.
+     *
+     * 451 from `vpn.mozilla.org` is not a client bug and not a wrong password: Mozilla
+     * (or the CDN in front of it) declines the region the request came from. The MASQUE
+     * edges are reachable from the same network — it is the token request that is
+     * refused. The way out is to send only the control plane over an upstream proxy,
+     * which is a setting on the Settings screen.
+     */
+    private fun regionBlockedMessage(): String =
+        if (Http.hasUpstream)
+            "Mozilla refuses this region (HTTP 451) and the upstream proxy did not get around it. " +
+                "Check that the proxy is running and reachable."
+        else
+            "Mozilla refuses this region (HTTP 451 unavailable_in_region). The VPN servers are reachable; " +
+                "it is the control plane that is blocked. Set an upstream proxy in Settings and try again."
 
     private suspend fun post(path: String, token: String): Pair<Int, String> =
         try {

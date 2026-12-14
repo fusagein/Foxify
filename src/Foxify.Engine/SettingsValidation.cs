@@ -26,6 +26,25 @@ public static class SettingsValidation
         (Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps &&
          !string.IsNullOrEmpty(uri.Host) && string.IsNullOrEmpty(uri.UserInfo) &&
          string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment));
+    /// <summary>
+    /// Parses an upstream proxy address. Returns true for empty text (direct), or for
+    /// <c>http://host:port</c> / <c>socks5://host:port</c> / bare <c>host:port</c>.
+    /// </summary>
+    public static bool TryUpstreamProxy(string? text, out Uri? uri)
+    {
+        uri = null;
+        if (string.IsNullOrWhiteSpace(text)) return true;
+        var raw = text.Trim();
+        if (!raw.Contains("://")) raw = "http://" + raw;
+        if (!Uri.TryCreate(raw, UriKind.Absolute, out var parsed)) return false;
+        if (parsed.Scheme is not ("http" or "https" or "socks5")) return false;
+        if (string.IsNullOrEmpty(parsed.Host)) return false;
+        if (parsed.Port is < 1 or > 65535) return false;
+        if (!string.IsNullOrEmpty(parsed.UserInfo) || !string.IsNullOrEmpty(parsed.Query)) return false;
+        uri = parsed;
+        return true;
+    }
+    public static bool ValidUpstreamProxy(string? text) => TryUpstreamProxy(text, out _);
     public static bool HasSystemProxyAuthConflict(Settings s) => s.SetSystemProxy && !string.IsNullOrEmpty(s.LocalProxyUser);
     public static bool IncompleteProxyAuth(Settings s) => (s.LocalProxyUser.Length == 0) != (s.LocalProxyPassword.Length == 0);
 }

@@ -96,7 +96,12 @@ object VpnServiceBridge {
      */
     private fun refresh(cm: ConnectivityManager, listener: InterfaceUpdateListener) {
         try {
-            val network = activeNetwork(cm)
+            // The *physical* network, never `cm.activeNetwork`: while the tunnel is up the
+            // latter is the VPN network for this process, so the core would be told its
+            // default interface is the TUN it just created and every "direct" socket
+            // would try to leave through itself. Upstream's Android client avoids this by
+            // watching the physical network separately (see UnderlyingNetwork).
+            val network = UnderlyingNetwork.get(service) ?: activeNetwork(cm)
             val props = network?.let { runCatching { cm.getLinkProperties(it) }.getOrNull() }
             val name = props?.interfaceName
             val index = name?.let { runCatching { java.net.NetworkInterface.getByName(it)?.index }.getOrNull() }
@@ -121,6 +126,10 @@ object VpnServiceBridge {
     private fun activeNetwork(cm: ConnectivityManager): Network? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) cm.activeNetwork
         else @Suppress("DEPRECATION") cm.allNetworks.firstOrNull()
+
+    /** The physical default network's DNS servers, for the core's own resolver display. */
+    private fun physicalLinkProperties(): LinkProperties? =
+        UnderlyingNetwork.linkProperties(UnderlyingNetwork.get(service))
 
     /**
      * Interface snapshot for the core's own resolver and route decisions.
@@ -231,17 +240,23 @@ object VpnServiceBridge {
     }
 
     private fun defaultLinkProperties(): LinkProperties? = runCatching {
-        val context = service ?: return null
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-            ?: return null
-        cm.activeNetwork?.let { cm.getLinkProperties(it) }
+        // Physical network first. `activeNetwork` would be the VPN while the tunnel is up,
+        // which reports the TUN's own DNS (172.19.0.2) as the "upstream" resolver the core
+        // would then query through the tunnel it is bootstrapping.
+        physicalLinkProperties() ?: run {
+            val context = service ?: return null
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return null
+            cm.activeNetwork?.let { cm.getLinkProperties(it) }
+        }
     }.getOrNull()
 
     private fun defaultNetworkMetered(): Boolean = runCatching {
         val context = service ?: return false
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
             ?: return false
-        val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) } ?: return false
+        val network = UnderlyingNetwork.get(service) ?: cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(network) ?: return false
         !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
     }.getOrDefault(false)
 

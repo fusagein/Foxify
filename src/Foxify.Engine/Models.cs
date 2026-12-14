@@ -25,6 +25,16 @@ public sealed class Settings
     public string LocalProxyPassword { get; set; } = "";
     public string DnsProvider { get; set; } = "google";
     public string CustomDoh { get; set; } = "";
+    /// <summary>
+    /// Optional upstream proxy for the control plane only: <c>http://host:port</c>,
+    /// <c>socks5://host:port</c>, or an empty string for direct.
+    ///
+    /// Mozilla answers an Iranian IP on vpn.mozilla.org with HTTP 451
+    /// (<c>unavailable_in_region</c>) while the MASQUE edges are reachable directly. The
+    /// Windows client used to disable the system proxy for control-plane traffic with no
+    /// way to override it; this is that override. The tunnel itself never uses it.
+    /// </summary>
+    public string UpstreamProxy { get; set; } = "";
     public bool BypassLocalNetwork { get; set; } = true;
     /// <summary>Block all traffic except the proxy while the tunnel is up (Windows Firewall).</summary>
     public bool KillSwitch { get; set; }
