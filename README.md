@@ -102,15 +102,15 @@ if a screen fails to build or render, the build fails.
 <tr>
 <td>Android<br><sub>foxifyCore · HTTP/2 + rotating token</sub></td>
 <td>
-<a href="https://github.com/fusagein/Foxify/releases/download/android-v4.1.0-50/Foxify-4.1.0-foxifyCore-arm64-v8a.apk"><img src="https://img.shields.io/badge/APK-ARMv8-1a7f37?logo=android&logoColor=white" alt="APK ARMv8"></a><br>
-<a href="https://github.com/fusagein/Foxify/releases/download/android-v4.1.0-50/Foxify-4.1.0-foxifyCore-x86_64.apk"><img src="https://img.shields.io/badge/APK-x64-2da44e?logo=android&logoColor=white" alt="APK x64"></a>
+<a href="https://github.com/fusagein/Foxify/releases/download/v4.3.2/Foxify-4.1.0-foxifyCore-arm64-v8a.apk"><img src="https://img.shields.io/badge/APK-ARMv8-1a7f37?logo=android&logoColor=white" alt="APK ARMv8"></a><br>
+<a href="https://github.com/fusagein/Foxify/releases/download/v4.3.2/Foxify-4.1.0-foxifyCore-x86_64.apk"><img src="https://img.shields.io/badge/APK-x64-2da44e?logo=android&logoColor=white" alt="APK x64"></a>
 </td>
 </tr>
 <tr>
 <td>Android<br><sub>play · libbox 1.14.2, HTTP/1.1 CONNECT</sub></td>
 <td>
-<a href="https://github.com/fusagein/Foxify/releases/download/android-v4.1.0-50/Foxify-4.1.0-play-arm64-v8a.apk"><img src="https://img.shields.io/badge/APK-ARMv8-1a7f37?logo=android&logoColor=white" alt="APK ARMv8"></a><br>
-<a href="https://github.com/fusagein/Foxify/releases/download/android-v4.1.0-50/Foxify-4.1.0-play-x86_64.apk"><img src="https://img.shields.io/badge/APK-x64-2da44e?logo=android&logoColor=white" alt="APK x64"></a>
+<a href="https://github.com/fusagein/Foxify/releases/download/v4.3.2/Foxify-4.1.0-play-arm64-v8a.apk"><img src="https://img.shields.io/badge/APK-ARMv8-1a7f37?logo=android&logoColor=white" alt="APK ARMv8"></a><br>
+<a href="https://github.com/fusagein/Foxify/releases/download/v4.3.2/Foxify-4.1.0-play-x86_64.apk"><img src="https://img.shields.io/badge/APK-x64-2da44e?logo=android&logoColor=white" alt="APK x64"></a>
 </td>
 </tr>
 <tr>
