@@ -100,22 +100,22 @@ if a screen fails to build or render, the build fails.
 </thead>
 <tbody>
 <tr>
-<td>Android</td>
+<td>Android<br><sub>foxifyCore · HTTP/2 + rotating token</sub></td>
 <td>
-<a href="https://github.com/fusagein/Foxify/releases/latest"><img src="https://img.shields.io/badge/APK-ARMv8-1a7f37?logo=android&logoColor=white" alt="APK ARMv8"></a><br>
-<a href="https://github.com/fusagein/Foxify/releases/latest"><img src="https://img.shields.io/badge/APK-x64-2da44e?logo=android&logoColor=white" alt="APK x64"></a>
+<a href="https://github.com/fusagein/Foxify/releases/download/android-v4.1.0-48/Foxify-4.1.0-foxifyCore-arm64-v8a.apk"><img src="https://img.shields.io/badge/APK-ARMv8-1a7f37?logo=android&logoColor=white" alt="APK ARMv8"></a><br>
+<a href="https://github.com/fusagein/Foxify/releases/download/android-v4.1.0-48/Foxify-4.1.0-foxifyCore-x86_64.apk"><img src="https://img.shields.io/badge/APK-x64-2da44e?logo=android&logoColor=white" alt="APK x64"></a>
 </td>
 </tr>
 <tr>
-<td>Android, latest libbox</td>
+<td>Android<br><sub>play · libbox 1.14.2, HTTP/1.1 CONNECT</sub></td>
 <td>
-<a href="https://github.com/fusagein/Foxify/releases/latest"><img src="https://img.shields.io/badge/APK-ARMv8-1a7f37?logo=android&logoColor=white" alt="APK ARMv8"></a><br>
-<a href="https://github.com/fusagein/Foxify/releases/latest"><img src="https://img.shields.io/badge/APK-x64-2da44e?logo=android&logoColor=white" alt="APK x64"></a>
+<a href="https://github.com/fusagein/Foxify/releases/download/android-v4.1.0-48/Foxify-4.1.0-play-arm64-v8a.apk"><img src="https://img.shields.io/badge/APK-ARMv8-1a7f37?logo=android&logoColor=white" alt="APK ARMv8"></a><br>
+<a href="https://github.com/fusagein/Foxify/releases/download/android-v4.1.0-48/Foxify-4.1.0-play-x86_64.apk"><img src="https://img.shields.io/badge/APK-x64-2da44e?logo=android&logoColor=white" alt="APK x64"></a>
 </td>
 </tr>
 <tr>
-<td>Windows</td>
-<td><a href="https://github.com/fusagein/Foxify/releases/latest"><img src="https://img.shields.io/badge/Foxify.exe-x64-0550ae?logo=windows&logoColor=white" alt="Foxify.exe x64"></a><br><a href="https://github.com/fusagein/Foxify/releases/latest"><img src="https://img.shields.io/badge/SHA256-verify-0969da" alt="SHA256"></a></td>
+<td>Windows<br><sub>10/11 x64 · one file, no installer</sub></td>
+<td><a href="https://github.com/fusagein/Foxify/releases/download/v4.3.0/Foxify.exe"><img src="https://img.shields.io/badge/Foxify.exe-x64-0550ae?logo=windows&logoColor=white" alt="Foxify.exe x64"></a><br><a href="https://github.com/fusagein/Foxify/releases/download/v4.3.0/Foxify.exe.sha256"><img src="https://img.shields.io/badge/SHA256-verify-0969da" alt="SHA256"></a></td>
 </tr>
 </tbody>
 </table>

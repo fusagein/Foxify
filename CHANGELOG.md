@@ -3,6 +3,43 @@
 All notable changes to Foxify. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [semantic versioning](https://semver.org/).
 
+## [4.3.0] — 2026-12-14
+
+Works on the networks this kind of client is most needed on, and says the truth when it cannot.
+
+### Both clients
+
+- **HTTP 451 from the token endpoint is Mozilla's region block, not a bug.** `vpn.mozilla.org`
+  answers `unavailable_in_region` to Iranian addresses while Mozilla's Fastly MASQUE edges stay
+  directly reachable. The token request is retried on the doubled-slash path, and the error
+  message names the block and what to do about it instead of "HTTP 451".
+- **Upstream proxy for the control plane only** (Settings → *Restricted networks*): an
+  `http://` or `socks5://host:port` used for sign-in, the server directory and the token
+  request — never for your traffic. Validated on save with an inline warning; malformed values
+  are refused before they are stored.
+
+### Android
+
+- **Fixed "connected, zero traffic".** `PlatformInterface.localDNSTransport()` returned null, so
+  sing-box's `type: local` DNS server fell back to `127.0.0.1:53` — the tunnel's own hijack —
+  and no name, including the edge hostname, ever resolved. `LocalResolver` now implements
+  `LocalDNSTransport` with `DnsResolver.rawQuery` on the underlying network (API 29+, raw
+  answers; API 26–28 `Network.getAllByName`), the shape the official Android client uses.
+- **Fixed the default-interface monitor pointing at the VPN itself.** While the tunnel is up,
+  `ConnectivityManager.activeNetwork` *is* the VPN network; the core's interface monitor and the
+  platform resolver now watch the physical network (`UnderlyingNetwork`), registered at app
+  start. Added `CHANGE_NETWORK_STATE`.
+- **Fragment TLS handshake / Fragment TLS records** toggles on the edge outbound.
+- **`ipv4_only` DNS strategy when IPv6 is off**; default DNS is DoH through the tunnel
+  (Cloudflare), not the system resolver.
+- Diagnostics shows where `type: local` DNS queries leave (physical interface and its resolvers).
+
+### Windows
+
+- Same 451 retry and message, same upstream-proxy setting (validated in Settings, used by
+  the Firefox Accounts and Guardian HTTP clients, reloaded when settings are saved).
+- Six new engine checks: upstream validation, the region-block message, proxy parsing.
+
 ## [4.1.0] — 2026-12-12
 
 The 4.0.0 build made two things obvious in use: the window was two windows stacked on top of each

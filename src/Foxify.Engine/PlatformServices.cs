@@ -109,7 +109,7 @@ public static class Diagnostics
         Func<string, string, Task> log)
     {
         await log("info", "--- connection test ---");
-        await log("info", $"version 4.2.0, administrator: {Admin.IsElevated}");
+        await log("info", $"version 4.3.0, administrator: {Admin.IsElevated}");
         await log("info", $"TUN {s.TunEnabled}, system proxy {s.SetSystemProxy}, HTTP/2, mixed port {s.MixedPort}");
 
         if (connected) await log("info", "Local port check skipped while connected.");
