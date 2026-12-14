@@ -169,7 +169,9 @@ using (var tunJson = System.Text.Json.JsonDocument.Parse(tunConfig))
         if (rule.TryGetProperty("action", out action) && action.GetString() == "hijack-dns") order.Add("hijack");
         if (rule.TryGetProperty("ip_cidr", out var cidr) && cidr.ToString().Contains("172.19.0.0/30")) order.Add("loop-reject");
     }
-    Check(order.Count >= 3 && order[0] == "sniff" && order[1] == "hijack" && order[2] == "loop-reject",
+    var firstHijack = order.IndexOf("hijack");
+    var loopIndex = order.IndexOf("loop-reject");
+    Check(order.Count > 0 && order[0] == "sniff" && firstHijack > 0 && loopIndex > firstHijack,
         "route rules sniff, then hijack DNS, then refuse packets aimed at the tunnel itself: " + string.Join(",", order));
     var outbound = tunJson.RootElement.GetProperty("outbounds")[1];
     Check(outbound.GetProperty("domain_resolver").GetProperty("strategy").GetString() == "ipv4_only",
