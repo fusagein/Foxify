@@ -58,9 +58,10 @@ CI provides Gradle 8.13.
 
 ## Licensing
 
-sing-box (`libbox`) is GPL-3.0; the AAR carries its own licence and is redistributed
-unmodified by the build. Foxify is an independent client and is not affiliated with
-Mozilla.
+Foxify itself is licensed under the GNU General Public License v3.0 or later (see the
+repository `LICENSE`). sing-box (`libbox`) is GPL-3.0; the AAR carries its own licence and
+is redistributed unmodified by the build. Foxify is an independent client and is not
+affiliated with Mozilla.
 
 
 ## Two cores, one app

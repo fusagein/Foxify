@@ -1,7 +1,7 @@
 # Third-party notices
 
 Foxify bundles or links the following components. Their licences apply to those
-parts; the Foxify source itself is MIT.
+parts; the Foxify source itself is GPL-3.0-or-later (see `LICENSE`).
 
 ## Avalonia UI
 MIT · https://github.com/AvaloniaUI/Avalonia — desktop shell, window chrome, WebView host.

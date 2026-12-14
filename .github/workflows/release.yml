@@ -59,3 +59,8 @@ jobs:
             - The kill switch uses Windows Firewall and needs Foxify started as administrator; a
               non-elevated run says so in Settings instead of pretending it is armed.
             - Available locations appear after signing in with a Firefox Account that owns a VPN subscription.
+            - **Licence:** Foxify is free software under the GNU General Public License v3.0 or later
+              (GPL-3.0-or-later), with no warranty. The full text is bundled inside the executable as
+              `LICENSE.txt` and lives in the repository as `LICENSE`; this build is made from the tagged
+              commit. Bundled components keep their own licences: sing-box (GPL-3.0), Avalonia (MIT),
+              Tabler Icons (MIT), Inter (OFL-1.1), Wintun.

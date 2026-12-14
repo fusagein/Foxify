@@ -3,6 +3,19 @@
 All notable changes to Foxify. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Licence
+
+- **The project licence is now the GNU General Public License v3.0 (or later).** `LICENSE`
+  carries the GPL-3.0 text after the project copyright notice instead of MIT. Every source
+  file (C# and Kotlin) opens with the standard GPL notice, the licence is shipped inside the
+  Windows build (`Assets/LICENSE.txt`, embedded in `Foxify.exe`) and inside every APK
+  (`assets/LICENSE.txt`), the Settings footer and the Android About screen say GPL-3.0, and
+  the README, `THIRD-PARTY-NOTICES.md`, `android/README.md` and the csproj `Copyright` field
+  match. Third-party components keep their own licences (Avalonia MIT, Tabler Icons MIT,
+  Inter OFL-1.1, sing-box GPL-3.0, Wintun).
+
 ## [4.3.0] — 2026-12-14
 
 Works on the networks this kind of client is most needed on, and says the truth when it cannot.

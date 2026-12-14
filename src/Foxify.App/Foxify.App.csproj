@@ -15,7 +15,7 @@
     <Company>Foxify</Company>
     <Authors>fusagein</Authors>
     <Description>Foxify — a minimal Windows client for the Firefox VPN network.</Description>
-    <Copyright>MIT</Copyright>
+    <Copyright>GPL-3.0-or-later (C) 2026 fusagein</Copyright>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <TrimMode>partial</TrimMode>

@@ -16,7 +16,7 @@
 [![Downloads](https://img.shields.io/github/downloads/fusagein/Foxify/total?style=flat-square&logo=github&label=Downloads)](https://github.com/fusagein/Foxify/releases)
 [![Android](https://img.shields.io/github/v/release/fusagein/Foxify?style=flat-square&label=Android&filter=android-*&logo=android&logoColor=white)](https://github.com/fusagein/Foxify/releases)
 [![Windows](https://img.shields.io/github/v/release/fusagein/Foxify?style=flat-square&label=Windows&filter=v*&logo=windows&logoColor=white)](https://github.com/fusagein/Foxify/releases)
-[![License](https://img.shields.io/github/license/fusagein/Foxify?style=flat-square&label=License&color=1f1a16)](LICENSE)
+[![License](https://img.shields.io/badge/license-GPL--3.0-1f1a16?style=flat-square)](LICENSE)
 [![build](https://github.com/fusagein/Foxify/actions/workflows/build.yml/badge.svg?style=flat-square)](https://github.com/fusagein/Foxify/actions/workflows/build.yml)
 [![Android APK](https://github.com/fusagein/Foxify/actions/workflows/android.yml/badge.svg?style=flat-square)](https://github.com/fusagein/Foxify/actions/workflows/android.yml)
 
@@ -24,7 +24,7 @@
 
 ## What is Foxify?
 
-**Foxify** is a free, open-source client for the Firefox VPN network. You sign in with your own
+**Foxify** is free, open-source (GPL-3.0) client for the Firefox VPN network. You sign in with your own
 Firefox Account, and your traffic rides Mozilla's servers on **Fastly**'s infrastructure over
 secure **HTTP/2** tunnels, through a bundled **sing-box** core.
 
@@ -241,7 +241,7 @@ are set by Mozilla. Your password and sign-in tokens stay on your device.
 
 ## Licence
 
-MIT — see [LICENSE](LICENSE). Third-party notices live in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+GPL-3.0-or-later — see [LICENSE](LICENSE). Third-party notices live in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ---
 
@@ -290,4 +290,4 @@ MIT — see [LICENSE](LICENSE). Third-party notices live in [THIRD-PARTY-NOTICES
 **محدودیت‌ها:** سرورهای موزیلا فقط پورت‌های TCP 80، 443، 8080، 8443 و UDP 80، 443، 3478، 8080،
 8443 و 49152–65534 را عبور می‌دهند. ایمیل و SSH (جز git روی 443) عبور نمی‌کند. کیل‌سوئیچ در اندروید وجود ندارد.
 
-**مجوز:** MIT — [LICENSE](LICENSE). فاکسیفای وابسته به موزیلا نیست؛ «Firefox» و «Mozilla» علامت‌های تجاری بنیاد موزیلا هستند.
+**مجوز:** GPL-3.0 (یا هر نسخهٔ بالاتر) — [LICENSE](LICENSE). فاکسیفای وابسته به موزیلا نیست؛ «Firefox» و «Mozilla» علامت‌های تجاری بنیاد موزیلا هستند.

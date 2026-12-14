@@ -331,5 +331,12 @@ jobs:
             The app reports which core it is running, and what that core accepts, on
             Settings → Diagnostics.
 
+            **Licence.** Foxify is free software, licensed under the GNU General Public
+            License v3.0 or later (GPL-3.0-or-later), with no warranty. The full licence
+            text is bundled in every APK as `assets/LICENSE.txt` and lives in the
+            repository as `LICENSE`; this build is made from the commit below. Bundled
+            components keep their own licences: sing-box (`libbox`, GPL-3.0), Jetpack
+            Compose and Kotlin (Apache-2.0).
+
             Commit ${{ github.sha }}
           files: android/dist/*.apk

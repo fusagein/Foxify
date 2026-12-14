@@ -240,13 +240,18 @@ fun AboutScreen(state: UiState, onCopyLogs: () -> Unit) {
             Column(Modifier.padding(14.dp)) {
                 Text("Built with", style = FxType.Caps)
                 Spacer(Modifier.height(6.dp))
+                StatRow("Foxify", "GPL-3.0-or-later")
                 StatRow("sing-box / libbox", "GPL-3.0")
                 StatRow("Jetpack Compose", "Apache-2.0")
                 StatRow("Kotlin", "Apache-2.0")
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Foxify is an independent client. Firefox, Mozilla VPN and sing-box are the " +
-                        "property of their respective owners.",
+                    "Foxify is free software licensed under the GNU General Public License v3.0: " +
+                        "you may use, study, share and change it, and any version you distribute " +
+                        "must carry the same licence and this source. The full licence is shipped " +
+                        "with this app (assets/LICENSE.txt) and is at gnu.org/licenses/gpl-3.0. " +
+                        "Foxify is an independent client. Firefox, Mozilla VPN and sing-box are " +
+                        "the property of their respective owners.",
                     style = FxType.Dim.copy(fontSize = 10.sp, lineHeight = 15.sp)
                 )
             }
