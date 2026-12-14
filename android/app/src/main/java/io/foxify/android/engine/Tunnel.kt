@@ -23,6 +23,8 @@ import io.foxify.android.data.Settings
 import io.foxify.android.data.Store
 import io.foxify.android.net.FxAccounts
 import io.foxify.android.net.Guardian
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Puts the pieces together: pick an edge, get a pass, build the document, hand it to the
@@ -82,7 +84,16 @@ class Tunnel(
         val settings = store.settings
         // The interface MTU and the MTU the core is told must be the same number: the
         // service builds the TUN with one and the document describes the other.
-        return CoreConfig.build(settings, target.edge, pass, settings.mtu)
+        // Resolve the edge here, before the tunnel exists, so the core never has to look
+        // up its own server through a resolver that may point back into the tunnel. The
+        // IPv4 answer is used; a failed lookup falls back to the name, as before.
+        val edgeIp = withContext(Dispatchers.IO) {
+            runCatching {
+                java.net.InetAddress.getAllByName(target.edge.host)
+                    .firstOrNull { it is java.net.Inet4Address }?.hostAddress
+            }.getOrNull()
+        }
+        return CoreConfig.build(settings, target.edge, pass, settings.mtu, edgeIp)
     }
 
     private fun label(edge: ServerRef): String {

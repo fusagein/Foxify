@@ -39,7 +39,13 @@ import kotlinx.serialization.json.putJsonObject
  */
 object CoreConfig {
 
-    fun build(settings: Settings, edge: ServerRef, pass: String, mtu: Int = DEFAULT_MTU): String {
+    fun build(
+        settings: Settings,
+        edge: ServerRef,
+        pass: String,
+        mtu: Int = DEFAULT_MTU,
+        edgeIp: String? = null
+    ): String {
         require(edge.host.isNotEmpty()) { "Invalid edge address." }
         require(edge.port in 1..65535) { "Invalid edge port." }
         require(pass.isNotEmpty()) { "A proxy pass is required." }
@@ -154,7 +160,11 @@ object CoreConfig {
                 add(buildJsonObject {
                     put("type", "http")
                     put("tag", "proxy-out")
-                    put("server", edge.host)
+                    // The edge is dialled by address when the app could resolve it before the
+                    // tunnel existed. The TLS name stays the hostname, so SNI and the
+                    // certificate check do not change. Otherwise the core resolves it, and
+                    // that lookup goes through the core's own DNS path.
+                    put("server", edgeIp ?: edge.host)
                     put("server_port", edge.port)
                     // Resolving the edge itself must not go through the proxy it is
                     // the server for; that would be a loop with no first packet.
@@ -214,6 +224,24 @@ object CoreConfig {
                     add(buildJsonObject {
                         put("port", 53)
                         put("action", "hijack-dns")
+                    })
+                    // Android's own DNS on the tunnel address: Private DNS speaks DNS over TLS
+                    // to 172.19.0.2:853, and nothing hijacks that port. Refusing it makes the
+                    // system fall back to plain DNS on port 53, which the hijack above answers.
+                    add(buildJsonObject {
+                        put("port", 853)
+                        put("action", "reject")
+                    })
+                    // Anything addressed to the tunnel's own subnet is refused here, before the
+                    // LAN bypass below. 172.19.0.0/30 lies inside 172.16.0.0/12, so without
+                    // this rule the core sent its own DNS address out of the physical
+                    // interface ("dial wlan0 ... i/o timeout") instead of answering it.
+                    add(buildJsonObject {
+                        putJsonArray("ip_cidr") {
+                            add(TUN_V4_SUBNET)
+                            if (settings.ipv6) add("fdfe:dcba:9876::/126")
+                        }
+                        put("action", "reject")
                     })
                     if (settings.bypassLan) {
                         add(buildJsonObject {
@@ -291,6 +319,7 @@ object CoreConfig {
      */
     const val TUN_V4_ADDRESS = "172.19.0.1"
     const val TUN_V4_DNS = "172.19.0.2"
+    const val TUN_V4_SUBNET = "172.19.0.0/30"
     const val TUN_V6_ADDRESS = "fdfe:dcba:9876::1"
     const val TUN_V6_DNS = "fdfe:dcba:9876::2"
 
