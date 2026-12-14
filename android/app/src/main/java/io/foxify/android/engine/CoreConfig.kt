@@ -258,6 +258,18 @@ object CoreConfig {
                             put("outbound", "direct-out")
                         })
                     }
+                    // Google's push channel (FCM / MTalk, TCP 5228-5230) is not a web port, and
+                    // Mozilla's relay answers every non-web TCP port with 502 Bad Gateway. Without
+                    // this rule Android cannot receive push messages at all, through the tunnel
+                    // or without it. These ports are carried directly: the traffic is TLS to
+                    // Google's servers, which the phone already talks to, and the tunnel does
+                    // not change what Google sees. Every other non-web port still goes to
+                    // proxy-out and fails there, as Mozilla's relay requires.
+                    add(buildJsonObject {
+                        put("network", "tcp")
+                        putJsonArray("port") { add(5228); add(5229); add(5230) }
+                        put("outbound", "direct-out")
+                    })
                     if (settings.blockQuic) {
                         add(buildJsonObject {
                             put("network", "udp")
