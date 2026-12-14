@@ -130,7 +130,8 @@ if a screen fails to build or render, the build fails.
   Nothing else is required: Windows 10/11 x64 only, no WebView2, no installer, no runtime.
 - **Which Android APK name is which:** `Foxify-<version>-foxifyCore-<abi>.apk` and
   `Foxify-<version>-play-<abi>.apk`. Signed with one key that never changes, so a new build
-  installs **over** the previous one.
+  installs **over** the previous one. The buttons above point at the newest published build;
+  every earlier one stays on the [Releases](https://github.com/fusagein/Foxify/releases) page.
 
 ## 💻 Build from source
 
