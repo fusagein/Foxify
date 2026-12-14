@@ -97,7 +97,7 @@ class LocalResolver(context: Context) : LocalDNSTransport {
             context.errnoCode(android.system.OsConstants.ENETUNREACH)
             return
         }
-        val callback = object : DnsResolver.Callback<ByteArray>() {
+        val callback = object : DnsResolver.Callback<ByteArray> {
             override fun onAnswer(answer: ByteArray, rcode: Int) {
                 if (cancelled) return
                 runCatching {
@@ -180,8 +180,8 @@ class LocalResolver(context: Context) : LocalDNSTransport {
             // raw() is true on these releases, so libbox does not call this path; answer
             // it anyway rather than leave a silent gap if a future core does.
             val signal = CancellationSignal()
-            val callback = object : DnsResolver.Callback<Collection<InetAddress>>() {
-                override fun onAnswer(answer: Collection<InetAddress>, rcode: Int) {
+            val callback = object : DnsResolver.Callback<List<InetAddress>> {
+                override fun onAnswer(answer: List<InetAddress>, rcode: Int) {
                     if (rcode == 0) {
                         val text = answer.mapNotNull { it.hostAddress }.joinToString("\n")
                         runCatching { context.success(text) }
