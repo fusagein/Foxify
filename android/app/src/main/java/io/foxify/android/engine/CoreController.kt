@@ -147,7 +147,7 @@ object CoreController {
 
     fun onPermissionRevoked() {
         _phase.value = Phase.Error
-        _error.value = "Android revoked VPN permission. Tap connect to grant it again."
+        _error.value = "Android revoked VPN permission. Tap connect to grant it again"
     }
 
     fun onDebug(message: String) {

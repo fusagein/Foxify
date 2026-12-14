@@ -49,18 +49,23 @@ class ServerDirectory(private val store: Store) {
     /** Downloads and caches the directory; returns the number of countries on success. */
     suspend fun refresh(): Result<Int> = runCatching {
         val body = Http.getText(URL)
-        val parsed = parse(body) ?: error("The server directory is empty.")
+        val parsed = parse(body) ?: error("The server directory is empty")
         countries = parsed
         store.writeDirectoryCache(body)
         parsed.size
     }
 
+    /**
+     * The rows the location list shows. Mozilla's own REC record is hidden here because the
+     * "Fastest available" row already covers it, and a country whose only city has the same
+     * name gets one row, not two. Rows carry no extra captions.
+     */
     fun rows(favourites: Set<String>): List<LocationRow> {
         val rows = mutableListOf<LocationRow>()
         rows += LocationRow(
             id = "auto",
             title = "Fastest available",
-            subtitle = "Best latency right now",
+            subtitle = "",
             flag = "",
             countryCode = "REC",
             cityCode = "",
@@ -69,12 +74,13 @@ class ServerDirectory(private val store: Store) {
             favourite = true
         )
         for (country in countries) {
+            if (country.code == "REC") continue
             val live = country.cities.sumOf { city -> city.servers.count { !it.quarantined } }
             if (live == 0) continue
             rows += LocationRow(
                 id = country.code,
                 title = country.name,
-                subtitle = if (live == 1) "1 server" else "$live servers",
+                subtitle = "",
                 flag = CountryFlags.emoji(country.code),
                 countryCode = country.code,
                 cityCode = "",
@@ -83,12 +89,13 @@ class ServerDirectory(private val store: Store) {
                 favourite = favourites.contains(country.code)
             )
             for (city in country.cities) {
+                if (city.name.equals(country.name, ignoreCase = true)) continue
                 val cityLive = city.servers.count { !it.quarantined }
                 if (cityLive == 0) continue
                 rows += LocationRow(
                     id = "${country.code}/${city.code}",
                     title = city.name,
-                    subtitle = if (cityLive == 1) "1 server" else "$cityLive servers",
+                    subtitle = "",
                     flag = CountryFlags.emoji(country.code),
                     countryCode = country.code,
                     cityCode = city.code,
@@ -98,7 +105,7 @@ class ServerDirectory(private val store: Store) {
                 )
             }
         }
-        return rows
+        return rows.distinctBy { it.id }
     }
 
     /** Every usable edge for a selection, in the directory's own order. */

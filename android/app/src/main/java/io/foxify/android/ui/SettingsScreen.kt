@@ -90,7 +90,7 @@ fun SettingsScreen(
                     Text("Not signed in", style = FxType.Body)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Foxify needs a Firefox Account with an active VPN plan.",
+                        "Foxify needs a Firefox Account with an active VPN plan",
                         style = FxType.Dim.copy(lineHeight = 16.sp)
                     )
                     Spacer(Modifier.height(12.dp))
@@ -162,7 +162,7 @@ fun SettingsScreen(
                 Spacer(Modifier.height(3.dp))
                 Text(
                     "http://host:port or socks5://host:port. Used only for sign-in and the proxy pass, " +
-                        "never by the tunnel. Needed when Mozilla refuses your region (HTTP 451).",
+                        "never by the tunnel. Needed when Mozilla refuses your region (HTTP 451)",
                     style = FxType.Dim.copy(lineHeight = 16.sp)
                 )
                 Spacer(Modifier.height(10.dp))
@@ -174,7 +174,7 @@ fun SettingsScreen(
                 ) {
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "Not a valid proxy address yet — it will be ignored until it looks like host:port.",
+                        "Not a valid proxy address yet — it will be ignored until it looks like host:port",
                         style = FxType.Dim.copy(color = Fx.Warn, lineHeight = 16.sp)
                     )
                 }

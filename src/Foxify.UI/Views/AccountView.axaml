@@ -46,7 +46,7 @@
                         Foreground="{StaticResource AccentBright}" />
                 <TextBlock Text="Sign in with your Firefox Account" FontSize="15" FontWeight="SemiBold" />
               </StackPanel>
-              <TextBlock Text="Foxify uses your Firefox Account to fetch proxy credentials for the network. The password never leaves this machine unencrypted — it is sent straight to Mozilla over TLS."
+              <TextBlock Text="Foxify uses your Firefox Account to fetch proxy credentials for the network. The password never leaves this machine unencrypted — it is sent straight to Mozilla over TLS"
                          Classes="dim" FontSize="11" TextWrapping="Wrap" MaxWidth="560" />
             </StackPanel>
 
@@ -63,7 +63,7 @@
             <Border x:Name="CodePanel" Classes="inset" Padding="12,10" IsVisible="False"
                     Background="#1C1308" BorderBrush="#4A2E12">
               <StackPanel Spacing="8">
-                <TextBlock x:Name="CodeHint" Text="Enter the confirmation code Mozilla sent you."
+                <TextBlock x:Name="CodeHint" Text="Enter the confirmation code Mozilla sent you"
                            FontSize="11" Foreground="#E8C89B" TextWrapping="Wrap" />
                 <TextBox x:Name="CodeBox" PlaceholderText="000000" MaxLength="8" />
               </StackPanel>
@@ -95,41 +95,13 @@
           </StackPanel>
         </Border>
 
-        <!-- ============ what the tunnel does ============ -->
-        <Border Classes="card" Padding="18,16">
-          <StackPanel Spacing="10">
-            <TextBlock Text="UNDER THE HOOD" Classes="caps" FontSize="9.5" />
-            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto">
-              <StackPanel Spacing="2" Margin="0,0,16,10">
-                <TextBlock Text="Credentials" FontSize="11.5" FontWeight="SemiBold" />
-                <TextBlock Text="A short-lived proxy pass is fetched from the Firefox VPN API every 25 minutes."
-                           Classes="dim" FontSize="10.5" TextWrapping="Wrap" />
-              </StackPanel>
-              <StackPanel Grid.Column="1" Spacing="2" Margin="0,0,0,10">
-                <TextBlock Text="Edge selection" FontSize="11.5" FontWeight="SemiBold" />
-                <TextBlock Text="The client picks the lowest-latency server from the published directory."
-                           Classes="dim" FontSize="10.5" TextWrapping="Wrap" />
-              </StackPanel>
-              <StackPanel Grid.Row="1" Spacing="2" Margin="0,0,16,10">
-                <TextBlock Text="Transport" FontSize="11.5" FontWeight="SemiBold" />
-                <TextBlock Text="sing-box terminates the tunnel; Windows reaches it through a local proxy or TUN."
-                           Classes="dim" FontSize="10.5" TextWrapping="Wrap" />
-              </StackPanel>
-              <StackPanel Grid.Row="1" Grid.Column="1" Spacing="2" Margin="0,0,0,10">
-                <TextBlock Text="Cleanup" FontSize="11.5" FontWeight="SemiBold" />
-                <TextBlock Text="Proxy settings, firewall rules and child processes are restored on exit and on repair."
-                           Classes="dim" FontSize="10.5" TextWrapping="Wrap" />
-              </StackPanel>
-            </Grid>
-          </StackPanel>
-        </Border>
       </StackPanel>
     </ScrollViewer>
 
     <Border Grid.Row="1" Classes="inset" Padding="13,10" Margin="0,14,0,0">
       <StackPanel Orientation="Horizontal" Spacing="9">
         <c:Icon Data="{x:Static c:Icons.InfoCircle}" Size="14" Foreground="{StaticResource Text3}" />
-        <TextBlock Text="Signed-in sessions are stored locally in %APPDATA%\Foxify. Signing out deletes the stored tokens."
+        <TextBlock Text="Signed-in sessions are stored locally in %APPDATA%\Foxify. Signing out deletes the stored tokens"
                    FontSize="10.5" Foreground="{StaticResource Text3}" VerticalAlignment="Center"
                    TextWrapping="Wrap" />
       </StackPanel>

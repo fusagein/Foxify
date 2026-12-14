@@ -90,7 +90,7 @@ public static class KillSwitch
     /// <param name="corePath">Full path of the tunnel core, if it is known.</param>
     public static string? Enable(int proxyPort, bool allowLan, bool tunEnabled = false, string? corePath = null)
     {
-        if (!OperatingSystem.IsWindows()) return "The kill switch needs Windows Firewall.";
+        if (!OperatingSystem.IsWindows()) return "The kill switch needs Windows Firewall";
 
         // Never leave half of a previous arm behind: remove old rules but keep the marker's
         // recorded defaults, which is what Remove() would have restored.

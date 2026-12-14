@@ -27,7 +27,7 @@ public static class EdgeFallback
         Func<Candidate, Task<string?>> attempt, Action checkCancelled, Action<Candidate, int>? failed = null)
     {
         var count = Math.Min(candidates.Count, enabled ? 3 : 1);
-        if (count == 0) throw new InvalidOperationException("No usable Mozilla server in this location.");
+        if (count == 0) throw new InvalidOperationException("No usable Mozilla server in this location");
         for (var i = 0; i < count; i++)
         {
             checkCancelled();
@@ -36,6 +36,6 @@ public static class EdgeFallback
             if (result is not null) return (candidates[i], result);
             failed?.Invoke(candidates[i], i + 1);
         }
-        throw new InvalidOperationException("Unable to verify the selected Mozilla proxy candidates. See Activity.");
+        throw new InvalidOperationException("Unable to verify the selected Mozilla proxy candidates. See Activity");
     }
 }

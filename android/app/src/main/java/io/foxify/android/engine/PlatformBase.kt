@@ -136,21 +136,21 @@ abstract class PlatformBase(
         termWidth: Int,
         termHeight: Int
     ): io.nekohasekai.libbox.ShellSession =
-        throw UnsupportedOperationException("Foxify does not run shell sessions.")
+        throw UnsupportedOperationException("Foxify does not run shell sessions")
 
     override fun startNeighborMonitor(listener: io.nekohasekai.libbox.NeighborUpdateListener) = Unit
 
     override fun closeNeighborMonitor(listener: io.nekohasekai.libbox.NeighborUpdateListener) = Unit
 
     override fun createBridge(options: io.nekohasekai.libbox.BridgeOptions) =
-        throw UnsupportedOperationException("Bridge sessions are not used by Foxify.")
+        throw UnsupportedOperationException("Bridge sessions are not used by Foxify")
 
     override fun sendNotification(notification: io.nekohasekai.libbox.Notification) = Unit
 
     override fun cancelNotification(id: String, type: Int) = Unit
 
     override fun lookupUser(username: String): io.nekohasekai.libbox.PlatformUser =
-        throw UnsupportedOperationException("User lookup is not available on Android.")
+        throw UnsupportedOperationException("User lookup is not available on Android")
 
     /*
      * The one place where the two cores genuinely differ.

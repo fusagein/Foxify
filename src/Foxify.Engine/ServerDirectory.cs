@@ -205,24 +205,28 @@ public sealed class ServerDirectory
     {
         var rows = new List<ServerRow>
         {
-            new() { Id = "auto", Name = "Fastest available", Sub = "Best latency right now", Code = "AUTO", Ping = "—", IsAuto = true }
+            new() { Id = "auto", Name = "Fastest available", Sub = "", Code = "AUTO", Ping = "—", IsAuto = true }
         };
+        // The REC record is covered by "Fastest available", and a country whose only city has
+        // the same name gets a single row. Rows carry no captions.
         foreach (var c in Countries)
         {
+            if (c.Code == CoreConfig.RecommendedCode) continue;
             var nodes = c.Cities.Sum(city => city.Servers.Count(s => !s.Quarantined && ConnectTarget(s).ok));
             if (nodes == 0) continue;
             rows.Add(new ServerRow
             {
-                Id = c.Code, Name = c.Name, Sub = $"{nodes} servers", Code = c.Code.Length > 3 ? c.Code[..3] : c.Code,
+                Id = c.Code, Name = c.Name, Sub = "", Code = c.Code.Length > 3 ? c.Code[..3] : c.Code,
                 CountryCode = c.Code, Nodes = nodes
             });
             foreach (var city in c.Cities)
             {
+                if (string.Equals(city.Name, c.Name, StringComparison.OrdinalIgnoreCase)) continue;
                 var n = city.Servers.Count(s => !s.Quarantined && ConnectTarget(s).ok);
                 if (n == 0) continue;
                 rows.Add(new ServerRow
                 {
-                    Id = c.Code + "/" + city.Code, Name = city.Name, Sub = $"{n} servers",
+                    Id = c.Code + "/" + city.Code, Name = city.Name, Sub = "",
                     Code = string.Concat(city.Name.Split(' ').Where(w => w.Length > 0).Select(w => w[0])).ToUpperInvariant(),
                     CountryCode = c.Code, CityCode = city.Code, IsCity = true, Nodes = n
                 });

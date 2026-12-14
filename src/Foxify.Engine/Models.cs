@@ -180,8 +180,8 @@ public sealed class ServerRow
 
 public sealed class VerificationRequiredException(string method) : Exception(
     method == "totp"
-        ? "This account uses two-step authentication – enter the 6-digit code."
-        : "Firefox sent a confirmation code to your e-mail – enter it to finish signing in.")
+        ? "This account uses two-step authentication – enter the 6-digit code"
+        : "Firefox sent a confirmation code to your e-mail – enter it to finish signing in")
 {
     public string Method { get; } = method;
 }

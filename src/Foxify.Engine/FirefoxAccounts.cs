@@ -110,7 +110,7 @@ public sealed class FirefoxAccounts
     public static IWebProxy ParseProxy(string text)
     {
         if (!SettingsValidation.TryUpstreamProxy(text, out var uri) || uri is null)
-            throw new Exception("Upstream proxy must be http://host:port or socks5://host:port.");
+            throw new Exception("Upstream proxy must be http://host:port or socks5://host:port");
         var native = uri.Scheme == "socks5";
         var host = uri.Host.Trim('[', ']');
         var address = new Uri($"{(native ? "socks5" : "http")}://{host}:{uri.Port}");
@@ -162,7 +162,7 @@ public sealed class FirefoxAccounts
                 if (doc.RootElement.TryGetProperty("errno", out var e)) errno = e.GetInt32();
             }
             catch { }
-            if (status == 406) message = "Mozilla's bot protection rejected the request (HTTP 406). Try again on another network.";
+            if (status == 406) message = "Mozilla's bot protection rejected the request (HTTP 406). Try again on another network";
             throw new ApiException(message, status, errno);
         }
         return (text, status);
@@ -173,7 +173,7 @@ public sealed class FirefoxAccounts
     public async Task LoginAsync(string email, string password)
     {
         email = email.Trim();
-        if (email.Length == 0 || password.Length == 0) throw new Exception("Email and password are required.");
+        if (email.Length == 0 || password.Length == 0) throw new Exception("Email and password are required");
         var pw = Crypto.AuthPw(email, password);
 
         string data;
@@ -189,17 +189,17 @@ public sealed class FirefoxAccounts
         }
         catch (ApiException ex) when (ex.Errno is 104 or 138)
         {
-            throw new Exception("This Firefox account is not verified yet – confirm the e-mail and try again.");
+            throw new Exception("This Firefox account is not verified yet – confirm the e-mail and try again");
         }
         catch (ApiException ex) when (ex.Errno == 127 || ex.Status is 401 or 400)
         {
-            throw new Exception("Wrong e-mail or password.");
+            throw new Exception("Wrong e-mail or password");
         }
 
         using var doc = JsonDocument.Parse(data);
         var root = doc.RootElement;
         string session = Str(root, "sessionToken");
-        if (session.Length == 0) throw new Exception("Firefox Accounts returned no session token.");
+        if (session.Length == 0) throw new Exception("Firefox Accounts returned no session token");
 
         lock (_gate) _pending = new PendingLogin(session, Str(root, "uid"), email);
 
@@ -218,7 +218,7 @@ public sealed class FirefoxAccounts
     private async Task VerifyAsync(string code, bool totp)
     {
         var pending = GetPending();
-        if (code.Trim().Length == 0) throw new Exception("Enter the code from the e-mail.");
+        if (code.Trim().Length == 0) throw new Exception("Enter the code from the e-mail");
         var (id, key) = Crypto.HawkCredentials(pending.SessionToken);
         object body = totp
             ? new Dictionary<string, object> { ["code"] = code.Trim(), ["service"] = "sync" }
@@ -236,7 +236,7 @@ public sealed class FirefoxAccounts
 
     private PendingLogin GetPending()
     {
-        lock (_gate) return _pending ?? throw new Exception("No sign-in is in progress – start again.");
+        lock (_gate) return _pending ?? throw new Exception("No sign-in is in progress – start again");
     }
 
     private async Task FinishLoginAsync()
@@ -296,7 +296,7 @@ public sealed class FirefoxAccounts
         using var doc = JsonDocument.Parse(text);
         var code = Str(doc.RootElement, "code");
         var gotState = Str(doc.RootElement, "state");
-        if (code.Length == 0 || gotState != state) throw new Exception("Invalid OAuth authorization response.");
+        if (code.Length == 0 || gotState != state) throw new Exception("Invalid OAuth authorization response");
 
         return await ExchangeTokenAsync(new Dictionary<string, object>
         {
@@ -312,7 +312,7 @@ public sealed class FirefoxAccounts
         catch (ApiException ex) when (ex.Status == 406 || ex.Status >= 500)
         { text = (await DoJsonAsync("POST", FallbackTokenUrl, body)).body; }
         var t = ParseTokens(text);
-        if (t.AccessToken.Length == 0) throw new Exception("OAuth token response is missing the access token.");
+        if (t.AccessToken.Length == 0) throw new Exception("OAuth token response is missing the access token");
         return t;
     }
 
@@ -344,12 +344,12 @@ public sealed class FirefoxAccounts
             {
                 var auth = _store.Auth;
                 var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-                if (auth.AccessToken.Length == 0 && auth.RefreshToken.Length == 0) throw new AccountSessionException("Not signed in.");
+                if (auth.AccessToken.Length == 0 && auth.RefreshToken.Length == 0) throw new AccountSessionException("Not signed in");
                 if (!force && auth.AccessToken.Length > 0 && now < auth.ExpiresAt - 120) return auth.AccessToken;
                 if (auth.RefreshToken.Length == 0)
                 {
                     if (auth.AccessToken.Length > 0 && now < auth.ExpiresAt) return auth.AccessToken;
-                    throw new AccountSessionException("Session expired – sign in again.");
+                    throw new AccountSessionException("Session expired – sign in again");
                 }
                 refreshToken = auth.RefreshToken;
                 epoch = _authEpoch;
@@ -363,7 +363,7 @@ public sealed class FirefoxAccounts
                 });
                 lock (_gate)
                 {
-                    if (epoch != _authEpoch) throw new OperationCanceledException("Account changed during token refresh.");
+                    if (epoch != _authEpoch) throw new OperationCanceledException("Account changed during token refresh");
                     var previous = _store.Auth;
                     var refreshed = new AuthData { AccessToken = tokens.AccessToken,
                         RefreshToken = tokens.RefreshToken.Length > 0 ? tokens.RefreshToken : refreshToken,
@@ -377,7 +377,7 @@ public sealed class FirefoxAccounts
             catch (ApiException ex) when (ex.Status is 400 or 401 or 403)
             {
                 lock (_gate) { if (epoch == _authEpoch) _store.ClearAuth(); }
-                throw new AccountSessionException("The Firefox session was revoked – sign in again.");
+                throw new AccountSessionException("The Firefox session was revoked – sign in again");
             }
         }
         finally { _refreshGate.Release(); }

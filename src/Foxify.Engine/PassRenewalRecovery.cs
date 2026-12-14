@@ -30,11 +30,11 @@ public static class PassRenewalRecovery
     public static string SafeReason(Exception error)
     {
         if (error is GuardianRequestException g) return $"Guardian returned HTTP {g.Status}.";
-        if (error is HttpRequestException h) return $"Network request failed ({h.HttpRequestError}).";
-        if (error is TimeoutException or TaskCanceledException) return "The request timed out.";
-        if (error is AccountSessionException) return "Firefox Account session expired or was revoked; sign in again.";
-        if (error is GuardianAuthorizationException) return "Guardian rejected the account; sign in again or check account eligibility.";
-        return "The proxy renewal or verification failed.";
+        if (error is HttpRequestException h) return $"Network request failed ({h.HttpRequestError})";
+        if (error is TimeoutException or TaskCanceledException) return "The request timed out";
+        if (error is AccountSessionException) return "Firefox Account session expired or was revoked; sign in again";
+        if (error is GuardianAuthorizationException) return "Guardian rejected the account; sign in again or check account eligibility";
+        return "The proxy renewal or verification failed";
     }
     public static async Task<T> RunAsync<T>(Func<CancellationToken, Task<T>> fetch, Func<T, CancellationToken, Task> apply,
         Action<Exception, int, TimeSpan> onRetry, Func<TimeSpan, CancellationToken, Task>? delay, CancellationToken ct)

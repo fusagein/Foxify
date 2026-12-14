@@ -128,11 +128,11 @@ public sealed class MainViewModel : ViewModelBase
 
     public string PageSubtitle => Section switch
     {
-        "locations" => "Pick where the internet should think you are.",
-        "activity" => "Live throughput and everything this device has transferred.",
-        "settings" => "Network, protocol and privacy behaviour.",
-        "account" => "Firefox Account and plan details.",
-        _ => "One switch between you and the open network."
+        "locations" => "Pick where the internet should think you are",
+        "activity" => "Live throughput and everything this device has transferred",
+        "settings" => "Network, protocol and privacy behaviour",
+        "account" => "Firefox Account and plan details",
+        _ => "One switch between you and the open network"
     };
 
     // ---------------------------------------------------------------- connection state
@@ -162,13 +162,13 @@ public sealed class MainViewModel : ViewModelBase
     {
         get
         {
-            if (State == ConnState.Error) return _engine.LastError.Length > 0 ? _engine.LastError : "Reconnect to continue safely.";
+            if (State == ConnState.Error) return _engine.LastError.Length > 0 ? _engine.LastError : "Reconnect to continue safely";
             if (State == ConnState.Connecting) return _engine.Notice.Length > 0 ? _engine.Notice : "Negotiating with the edge…";
             if (State == ConnState.Connected) return _engine.Current is null
-                ? "Traffic is routed through the proxy."
+                ? "Traffic is routed through the proxy"
                 : $"{_engine.Current.CityName}, {_engine.Current.CountryName}";
-            if (_engine.Store.Auth.AccessToken.Length == 0) return "Sign in to a Firefox Account to connect.";
-            return _engine.KillSwitchActive ? "Kill switch armed — traffic is blocked until you connect." : "Your traffic follows your normal route.";
+            if (_engine.Store.Auth.AccessToken.Length == 0) return "Sign in to a Firefox Account to connect";
+            return _engine.KillSwitchActive ? "Kill switch armed — traffic is blocked until you connect" : "Your traffic follows your normal route";
         }
     }
 
@@ -256,10 +256,10 @@ public sealed class MainViewModel : ViewModelBase
     public string LocationsEmptyBody => DirectoryState switch
     {
         "failed" =>
-            "Foxify could not reach Mozilla's server directory. Check the connection and refresh.",
+            "Foxify could not reach Mozilla's server directory. Check the connection and refresh",
         "loading" =>
-            "Fetching the current edge list from Mozilla.",
-        _ => "Refresh to fetch the current edge list from Mozilla."
+            "Fetching the current edge list from Mozilla",
+        _ => "Refresh to fetch the current edge list from Mozilla"
     };
 
     public bool ShowLocationsEmpty =>
@@ -270,7 +270,7 @@ public sealed class MainViewModel : ViewModelBase
     public bool HasDirectoryError => DirectoryError.Length > 0;
 
     public string LocationsEmptyFiltered =>
-        $"Nothing matches \u201c{Search.Trim()}\u201d.";
+        $"Nothing matches \u201c{Search.Trim()}\u201d";
 
     private string _directoryState = "idle";
     /// <summary>idle | loading | ready | failed — drives the Locations empty state.</summary>

@@ -96,7 +96,7 @@
           </Grid>
           <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,0,0,6">
             <Grid>
-            <TextBlock Text="Nothing logged yet." Classes="dim" FontSize="11" Margin="16,8"
+            <TextBlock Text="Nothing logged yet" Classes="dim" FontSize="11" Margin="16,8"
                        IsVisible="{Binding !Logs.Count}" />
             <ItemsControl ItemsSource="{Binding Logs}" Margin="10,0,8,0">
               <ItemsControl.ItemTemplate>

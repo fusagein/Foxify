@@ -80,7 +80,7 @@ object StartWatchdog {
         val serviceAlive = FoxifyVpnService.isRunning
         val coreLog = Crash.takeCoreLog(context)
         return buildString {
-            appendLine("The previous attempt to connect ended in a hard stop.")
+            appendLine("The previous attempt to connect ended in a hard stop")
             appendLine("location : $label")
             appendLine("device   : ${lines.getOrNull(2).orEmpty()} / ${lines.getOrNull(3).orEmpty()}")
             appendLine("abi      : ${lines.getOrNull(4).orEmpty()}")
@@ -95,7 +95,7 @@ object StartWatchdog {
                 appendLine()
                 appendLine("That usually means the fault was in the tunnel core's native code")
                 appendLine("or the app was killed for memory by Android. Foxify now refuses to")
-                appendLine("guess: report this text as it is.")
+                appendLine("guess: report this text as it is")
             } else {
                 append(coreLog)
             }

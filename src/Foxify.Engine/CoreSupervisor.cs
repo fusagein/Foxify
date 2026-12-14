@@ -126,7 +126,7 @@ public sealed class CoreSupervisor
         Stop();
         if (!OperatingSystem.IsWindows())
         {
-            Emit("warn", "The tunnel core is Windows-only; running in UI preview mode.");
+            Emit("warn", "The tunnel core is Windows-only; running in UI preview mode");
             return false;
         }
         try
@@ -134,8 +134,8 @@ public sealed class CoreSupervisor
             var probe = new TcpListener(System.Net.IPAddress.Loopback, s.MixedPort);
             try { probe.Start(); } finally { probe.Stop(); }
             var (corePath, wintunPath) = await EnsureCoreAsync();
-            if (s.TunEnabled && !File.Exists(wintunPath)) throw new IOException("The Wintun driver is missing.");
-            if (!File.Exists(corePath)) { Emit("error", "Embedded tunnel core is missing."); return false; }
+            if (s.TunEnabled && !File.Exists(wintunPath)) throw new IOException("The Wintun driver is missing");
+            if (!File.Exists(corePath)) { Emit("error", "Embedded tunnel core is missing"); return false; }
 
             var ctrlPort = FreePort();
             var controllerSecret = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
@@ -151,7 +151,7 @@ public sealed class CoreSupervisor
             psi.ArgumentList.Add("-c");
             psi.ArgumentList.Add("stdin");
 
-            var proc = Process.Start(psi) ?? throw new Exception("Could not start sing-box.");
+            var proc = Process.Start(psi) ?? throw new Exception("Could not start sing-box");
             lock (_gate) { _process = proc; _startedAt = DateTimeOffset.UtcNow; _controllerPort = ctrlPort; _controllerSecret = controllerSecret; }
             _cts = new CancellationTokenSource();
             await proc.StandardInput.WriteAsync(config);
@@ -168,12 +168,12 @@ public sealed class CoreSupervisor
             var open = false;
             while (DateTime.UtcNow < until)
             {
-                if (proc.HasExited) throw new Exception("The tunnel core exited before it was ready.");
+                if (proc.HasExited) throw new Exception("The tunnel core exited before it was ready");
                 try { using var socket = new TcpClient(); await socket.ConnectAsync("127.0.0.1", s.MixedPort).WaitAsync(TimeSpan.FromMilliseconds(250)); open = true; break; }
                 catch (SocketException) { await Task.Delay(150); }
                 catch (TimeoutException) { await Task.Delay(150); }
             }
-            if (!open) throw new Exception("Timed out waiting for the local proxy.");
+            if (!open) throw new Exception("Timed out waiting for the local proxy");
 
             // The mixed port coming up proves the *proxy* is listening; in full-tunnel mode
             // the point of the connection is the adapter and its default route, and those
@@ -186,12 +186,12 @@ public sealed class CoreSupervisor
                 var tunUntil = DateTime.UtcNow.AddSeconds(10);
                 while (DateTime.UtcNow < tunUntil)
                 {
-                    if (proc.HasExited) throw new Exception("The tunnel core exited while the tunnel adapter was starting.");
+                    if (proc.HasExited) throw new Exception("The tunnel core exited while the tunnel adapter was starting");
                     if (TunAdapterReady()) return true;
                     await Task.Delay(150);
                 }
                 throw new Exception($"The tunnel adapter \"{CoreConfig.TunInterfaceName}\" did not come up. " +
-                                    "Another VPN client or a leftover adapter may be holding it; run Repair, then connect again.");
+                                    "Another VPN client or a leftover adapter may be holding it; run Repair, then connect again");
             }
             return true;
         }
@@ -210,7 +210,7 @@ public sealed class CoreSupervisor
         Process process; int port; string secret;
         lock (_gate)
         {
-            if (_process is null || _process.HasExited || _controllerSecret is null) throw new IOException("Tunnel core is not running.");
+            if (_process is null || _process.HasExited || _controllerSecret is null) throw new IOException("Tunnel core is not running");
             process = _process; port = _controllerPort; secret = _controllerSecret;
         }
         using var request = new HttpRequestMessage(HttpMethod.Post, $"http://127.0.0.1:{port}/foxify/proxy-pass");
@@ -221,7 +221,7 @@ public sealed class CoreSupervisor
         ct.ThrowIfCancellationRequested();
         lock (_gate)
         {
-            if (!ReferenceEquals(_process, process) || process.HasExited) throw new IOException("Tunnel core changed during pass rotation.");
+            if (!ReferenceEquals(_process, process) || process.HasExited) throw new IOException("Tunnel core changed during pass rotation");
         }
     }
 
@@ -245,7 +245,7 @@ public sealed class CoreSupervisor
         {
             await proc.WaitForExitAsync(ct);
             lock (_gate) { if (ct.IsCancellationRequested || !ReferenceEquals(_process, proc)) return; }
-            Exited?.Invoke("The tunnel core stopped unexpectedly.");
+            Exited?.Invoke("The tunnel core stopped unexpectedly");
         }
         catch (OperationCanceledException) { }
         catch { }
@@ -262,7 +262,7 @@ public sealed class CoreSupervisor
         var root = json.RootElement;
         if (!root.TryGetProperty("uploadTotal", out var up) || !up.TryGetInt64(out var u) ||
             !root.TryGetProperty("downloadTotal", out var down) || !down.TryGetInt64(out var d) || u < 0 || d < 0)
-            throw new IOException("Invalid core traffic counters.");
+            throw new IOException("Invalid core traffic counters");
         return (u, d);
     }
     private async Task TrafficLoopAsync(int port, string secret, CancellationToken ct)

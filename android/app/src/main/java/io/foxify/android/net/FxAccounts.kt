@@ -59,7 +59,7 @@ class FxAccounts(private val store: Store) {
      */
     suspend fun login(email: String, password: String) {
         val mail = email.trim()
-        require(mail.isNotEmpty() && password.isNotEmpty()) { "Email and password are required." }
+        require(mail.isNotEmpty() && password.isNotEmpty()) { "Email and password are required" }
         val authPw = AuthCrypto.authPw(mail, password)
         val body = json.encodeToString(
             kotlinx.serialization.json.JsonObject.serializer(),
@@ -73,14 +73,14 @@ class FxAccounts(private val store: Store) {
             Http.postJson(loginUrl, body, userAgent = store.settings.userAgent, headers = plainHeaders)
         } catch (ex: ApiException) {
             when (ex.status) {
-                401, 400 -> throw IllegalStateException("Wrong email or password.")
+                401, 400 -> throw IllegalStateException("Wrong email or password")
                 403, 406 -> throw IllegalStateException(BLOCKED)
                 else -> throw IllegalStateException(describe(ex))
             }
         }
         val root = json.parseToJsonElement(response).jsonObject
         val session = root.str("sessionToken")
-        if (session.isEmpty()) throw IllegalStateException("Firefox Accounts returned no session.")
+        if (session.isEmpty()) throw IllegalStateException("Firefox Accounts returned no session")
         pending = Pending(session, root.str("uid"), mail)
         val verified = root["verified"]?.jsonPrimitive?.content == "true"
         if (!verified) {
@@ -92,8 +92,8 @@ class FxAccounts(private val store: Store) {
 
     /** Completes a sign-in with the code Mozilla sent, or the authenticator code. */
     suspend fun verifyCode(code: String, totp: Boolean) {
-        val session = pending ?: throw IllegalStateException("No sign-in is in progress.")
-        require(code.trim().isNotEmpty()) { "Enter the code." }
+        val session = pending ?: throw IllegalStateException("No sign-in is in progress")
+        require(code.trim().isNotEmpty()) { "Enter the code" }
         val credentials = AuthCrypto.hawkCredentials(session.sessionToken)
         val url = if (totp) totpUrl else verifyUrl
         val payload = if (totp) """{"code":"${code.trim()}","service":"sync"}""" else """{"code":"${code.trim()}"}"""
@@ -101,13 +101,13 @@ class FxAccounts(private val store: Store) {
         try {
             Http.postJson(url, payload, userAgent = store.settings.userAgent, headers = plainHeaders + ("Authorization" to hawk))
         } catch (ex: ApiException) {
-            throw IllegalStateException("The code was rejected (HTTP ${ex.status}).")
+            throw IllegalStateException("The code was rejected (HTTP ${ex.status})")
         }
         finish()
     }
 
     private suspend fun finish() {
-        val session = pending ?: throw IllegalStateException("No sign-in is in progress.")
+        val session = pending ?: throw IllegalStateException("No sign-in is in progress")
         val credentials = AuthCrypto.hawkCredentials(session.sessionToken)
         val tokens = try {
             tokensFromSession(session.sessionToken, credentials)
@@ -155,12 +155,12 @@ class FxAccounts(private val store: Store) {
         val text = Http.postJson(authUrl, authBody, userAgent = store.settings.userAgent, headers = plainHeaders + ("Authorization" to hawk))
         val root = json.parseToJsonElement(text).jsonObject
         val code = root.str("code")
-        if (code.isEmpty() || root.str("state") != state) throw IllegalStateException("Invalid authorization response.")
+        if (code.isEmpty() || root.str("state") != state) throw IllegalStateException("Invalid authorization response")
         val tokenBody = """{"client_id":"$CLIENT_ID","grant_type":"authorization_code","code":"$code","code_verifier":"$verifier"}"""
         val tokenText = Http.postJson(TOKEN_URL, tokenBody, userAgent = store.settings.userAgent, headers = plainHeaders)
         val tokenRoot = json.parseToJsonElement(tokenText).jsonObject
         val access = tokenRoot.str("access_token")
-        if (access.isEmpty()) throw IllegalStateException("Token response is missing the access token.")
+        if (access.isEmpty()) throw IllegalStateException("Token response is missing the access token")
         return Triple(access, tokenRoot.str("refresh_token"), tokenRoot.long("expires_in").let { if (it > 0) it else 86400 })
     }
 
@@ -178,7 +178,7 @@ class FxAccounts(private val store: Store) {
         if (!force && account.accessToken.isNotEmpty() && now < account.expiresAt - 120) return account.accessToken
         if (account.refreshToken.isEmpty()) {
             if (account.accessToken.isNotEmpty() && now < account.expiresAt) return account.accessToken
-            throw IllegalStateException("Session expired. Sign in again.")
+            throw IllegalStateException("Session expired. Sign in again")
         }
         val body = """{"client_id":"$CLIENT_ID","grant_type":"refresh_token","refresh_token":"${account.refreshToken}","scope":"$SCOPE"}"""
         val text = try {
@@ -186,7 +186,7 @@ class FxAccounts(private val store: Store) {
         } catch (ex: ApiException) {
             if (ex.status in listOf(400, 401, 403)) {
                 store.clearAccount()
-                throw IllegalStateException("The Firefox session was revoked. Sign in again.")
+                throw IllegalStateException("The Firefox session was revoked. Sign in again")
             }
             throw ex
         }
@@ -204,8 +204,8 @@ class FxAccounts(private val store: Store) {
 
     private fun describe(ex: ApiException): String = when (ex.status) {
         406, 403 -> BLOCKED
-        429 -> "Too many attempts. Wait a minute and try again."
-        else -> "Sign-in failed (HTTP ${ex.status})."
+        429 -> "Too many attempts. Wait a minute and try again"
+        else -> "Sign-in failed (HTTP ${ex.status})"
     }
 
     private fun kotlinx.serialization.json.JsonObject.str(key: String): String =
@@ -249,7 +249,7 @@ class FxAccounts(private val store: Store) {
     private val BLOCKED: String =
         "Mozilla's security check refused this sign-in from the app (HTTP 406). " +
             "This is Mozilla's bot wall, not your password: sign in from a network it " +
-            "trusts, or update Foxify for a newer sign-in path."
+            "trusts, or update Foxify for a newer sign-in path"
 
     companion object {
         const val CLIENT_ID = "5882386c6d801776"

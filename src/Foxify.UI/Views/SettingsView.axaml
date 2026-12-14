@@ -18,7 +18,7 @@
                       VerticalAlignment="Center" />
               <StackPanel Grid.Column="1" Margin="10,0,0,0" Spacing="1">
                 <TextBlock Text="Network protection" Classes="section" />
-                <TextBlock Text="Behaviour that keeps traffic from escaping while the tunnel is down."
+                <TextBlock Text="Behaviour that keeps traffic from escaping while the tunnel is down"
                            Classes="dim" FontSize="11" />
               </StackPanel>
             </Grid>
@@ -28,7 +28,7 @@
             <Grid ColumnDefinitions="*,Auto" Margin="0,6">
               <StackPanel Spacing="2" HorizontalAlignment="Left">
                 <TextBlock Text="Kill switch" FontSize="12.5" />
-                <TextBlock Text="Windows Firewall blocks every route except the local proxy and LAN. Needs administrator rights."
+                <TextBlock Text="Windows Firewall blocks every route except the local proxy and LAN. Needs administrator rights"
                            Classes="dim" FontSize="10.5" TextWrapping="Wrap" MaxWidth="430"
                            TextAlignment="Left" HorizontalAlignment="Left" />
               </StackPanel>
@@ -39,7 +39,7 @@
             <Grid ColumnDefinitions="*,Auto" Margin="0,6">
               <StackPanel Spacing="2" HorizontalAlignment="Left">
                 <TextBlock Text="Automatically reconnect" FontSize="12.5" />
-                <TextBlock Text="Re-dial when the core stops or the network changes, with backoff up to 30 seconds."
+                <TextBlock Text="Re-dial when the core stops or the network changes, with backoff up to 30 seconds"
                            Classes="dim" FontSize="10.5" TextWrapping="Wrap" MaxWidth="430"
                            TextAlignment="Left" HorizontalAlignment="Left" />
               </StackPanel>
@@ -54,7 +54,7 @@
                         VerticalAlignment="Top" Margin="0,1,0,0" />
                 <TextBlock Grid.Column="1" Margin="8,0,0,0" FontSize="10.5" Foreground="#E8C89B"
                            TextWrapping="Wrap"
-                           Text="Foxify is not elevated, so the kill switch cannot be armed. Restart Foxify as administrator." />
+                           Text="Foxify is not elevated, so the kill switch cannot be armed. Restart Foxify as administrator" />
               </Grid>
             </Border>
           </StackPanel>
@@ -68,7 +68,7 @@
                       VerticalAlignment="Center" />
               <StackPanel Grid.Column="1" Margin="10,0,0,0" Spacing="1">
                 <TextBlock Text="Connection" Classes="section" />
-                <TextBlock Text="How the local proxy exposes the tunnel to Windows." Classes="dim" FontSize="11" />
+                <TextBlock Text="How the local proxy exposes the tunnel to Windows" Classes="dim" FontSize="11" />
               </StackPanel>
             </Grid>
 
@@ -77,7 +77,7 @@
             <Grid ColumnDefinitions="*,Auto" Margin="0,4">
               <StackPanel Spacing="2" HorizontalAlignment="Left">
                 <TextBlock Text="System proxy" FontSize="12.5" />
-                <TextBlock Text="Point WinINET at the local proxy while connected and restore it on exit."
+                <TextBlock Text="Point WinINET at the local proxy while connected and restore it on exit"
                            Classes="dim" FontSize="10.5" />
               </StackPanel>
               <ToggleSwitch Grid.Column="1" IsChecked="{Binding SettingsDraft.SetSystemProxy, Mode=TwoWay}"
@@ -87,7 +87,7 @@
             <Grid ColumnDefinitions="*,Auto" Margin="0,4">
               <StackPanel Spacing="2" HorizontalAlignment="Left">
                 <TextBlock Text="Full tunnel (TUN)" FontSize="12.5" />
-                <TextBlock Text="Not a proxy: every application on this machine is routed through the tunnel adapter, including programs that ignore the Windows proxy. Needs administrator rights."
+                <TextBlock Text="Not a proxy: every application on this machine is routed through the tunnel adapter, including programs that ignore the Windows proxy. Needs administrator rights"
                            Classes="dim" FontSize="10.5" TextWrapping="Wrap" MaxWidth="430" />
                 <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
                   <Button Classes="ghost" Padding="10,5" Click="OnFullTunnel" x:Name="TunnelButton">
@@ -105,7 +105,7 @@
             <Grid ColumnDefinitions="*,Auto" Margin="0,4">
               <StackPanel Spacing="2" HorizontalAlignment="Left">
                 <TextBlock Text="Connect on launch" FontSize="12.5" />
-                <TextBlock Text="Start the tunnel as soon as Foxify opens." Classes="dim" FontSize="10.5" />
+                <TextBlock Text="Start the tunnel as soon as Foxify opens" Classes="dim" FontSize="10.5" />
               </StackPanel>
               <ToggleSwitch Grid.Column="1" IsChecked="{Binding SettingsDraft.ConnectOnLaunch, Mode=TwoWay}"
                             OnContent="" OffContent="" VerticalAlignment="Center" />
@@ -114,7 +114,7 @@
             <Grid ColumnDefinitions="*,160" Margin="0,10,0,0">
               <StackPanel Spacing="2" VerticalAlignment="Center">
                 <TextBlock Text="Local proxy port" FontSize="12.5" />
-                <TextBlock Text="Port the HTTP/SOCKS proxy listens on." Classes="dim" FontSize="10.5" />
+                <TextBlock Text="Port the HTTP/SOCKS proxy listens on" Classes="dim" FontSize="10.5" />
               </StackPanel>
               <TextBox Grid.Column="1" Text="{Binding SettingsDraft.MixedPort, Mode=TwoWay}"
                        HorizontalContentAlignment="Right" />
@@ -123,7 +123,7 @@
             <Grid ColumnDefinitions="*,160" Margin="0,10,0,0">
               <StackPanel Spacing="2" VerticalAlignment="Center">
                 <TextBlock Text="DNS provider" FontSize="12.5" />
-                <TextBlock Text="Resolver used for lookups inside the tunnel." Classes="dim" FontSize="10.5" />
+                <TextBlock Text="Resolver used for lookups inside the tunnel" Classes="dim" FontSize="10.5" />
               </StackPanel>
               <ComboBox Grid.Column="1" x:Name="DnsBox" SelectedIndex="0" HorizontalAlignment="Stretch"
                         SelectionChanged="OnDnsChanged">
@@ -138,7 +138,7 @@
             <Grid ColumnDefinitions="*,160" Margin="0,10,0,0">
               <StackPanel Spacing="2" VerticalAlignment="Center">
                 <TextBlock Text="MTU" FontSize="12.5" />
-                <TextBlock Text="Lower it when large packets stall." Classes="dim" FontSize="10.5" />
+                <TextBlock Text="Lower it when large packets stall" Classes="dim" FontSize="10.5" />
               </StackPanel>
               <TextBox Grid.Column="1" Text="{Binding SettingsDraft.Mtu, Mode=TwoWay}"
                        HorizontalContentAlignment="Right" />
@@ -154,7 +154,7 @@
                       VerticalAlignment="Center" />
               <StackPanel Grid.Column="1" Margin="10,0,0,0" Spacing="1">
                 <TextBlock Text="Reliability" Classes="section" />
-                <TextBlock Text="Workarounds for restrictive or unstable networks." Classes="dim" FontSize="11" />
+                <TextBlock Text="Workarounds for restrictive or unstable networks" Classes="dim" FontSize="11" />
               </StackPanel>
             </Grid>
 
@@ -163,7 +163,7 @@
             <Grid ColumnDefinitions="*,Auto" Margin="0,4">
               <StackPanel Spacing="2" HorizontalAlignment="Left">
                 <TextBlock Text="Fragmentation for DPI" FontSize="12.5" />
-                <TextBlock Text="Split the TLS ClientHello when an ISP inspects handshakes."
+                <TextBlock Text="Split the TLS ClientHello when an ISP inspects handshakes"
                            Classes="dim" FontSize="10.5" />
               </StackPanel>
               <ToggleSwitch Grid.Column="1" IsChecked="{Binding SettingsDraft.FragmentOnDpi, Mode=TwoWay}"
@@ -173,7 +173,7 @@
             <Grid ColumnDefinitions="*,Auto" Margin="0,4">
               <StackPanel Spacing="2" HorizontalAlignment="Left">
                 <TextBlock Text="Try alternate edges" FontSize="12.5" />
-                <TextBlock Text="Rotate through other servers when the first one is blocked."
+                <TextBlock Text="Rotate through other servers when the first one is blocked"
                            Classes="dim" FontSize="10.5" />
               </StackPanel>
               <ToggleSwitch Grid.Column="1" IsChecked="{Binding SettingsDraft.TryAlternateEdges, Mode=TwoWay}"
@@ -183,7 +183,7 @@
             <Grid ColumnDefinitions="*,Auto" Margin="0,4">
               <StackPanel Spacing="2" HorizontalAlignment="Left">
                 <TextBlock Text="Block QUIC 443" FontSize="12.5" />
-                <TextBlock Text="Compatibility experiment for networks that punish UDP."
+                <TextBlock Text="Compatibility experiment for networks that punish UDP"
                            Classes="dim" FontSize="10.5" />
               </StackPanel>
               <ToggleSwitch Grid.Column="1" IsChecked="{Binding SettingsDraft.BlockQuic443, Mode=TwoWay}"
@@ -193,7 +193,7 @@
             <Grid ColumnDefinitions="*,Auto" Margin="0,4">
               <StackPanel Spacing="2" HorizontalAlignment="Left">
                 <TextBlock Text="Bypass local network" FontSize="12.5" />
-                <TextBlock Text="Keep printers, NAS and LAN devices reachable while connected."
+                <TextBlock Text="Keep printers, NAS and LAN devices reachable while connected"
                            Classes="dim" FontSize="10.5" />
               </StackPanel>
               <ToggleSwitch Grid.Column="1" IsChecked="{Binding SettingsDraft.BypassLocalNetwork, Mode=TwoWay}"
@@ -203,7 +203,7 @@
             <Grid ColumnDefinitions="*,200" Margin="0,10,0,0">
               <StackPanel Spacing="2" VerticalAlignment="Center">
                 <TextBlock Text="Upstream proxy (control plane)" FontSize="12.5" />
-                <TextBlock Text="http://host:port or socks5://host:port — used only for sign-in and the proxy pass, never by the tunnel. Needed when Mozilla refuses your region (HTTP 451)."
+                <TextBlock Text="http://host:port or socks5://host:port — used only for sign-in and the proxy pass, never by the tunnel. Needed when Mozilla refuses your region (HTTP 451)"
                            Classes="dim" FontSize="10.5" TextWrapping="Wrap" />
               </StackPanel>
               <TextBox Grid.Column="1" x:Name="UpstreamBox" Text="{Binding SettingsDraft.UpstreamProxy, Mode=TwoWay}"
@@ -220,7 +220,7 @@
                       VerticalAlignment="Center" />
               <StackPanel Grid.Column="1" Margin="10,0,0,0" Spacing="1">
                 <TextBlock Text="Maintenance" Classes="section" />
-                <TextBlock Text="Manual recovery and diagnostics." Classes="dim" FontSize="11" />
+                <TextBlock Text="Manual recovery and diagnostics" Classes="dim" FontSize="11" />
               </StackPanel>
             </Grid>
 
@@ -269,7 +269,7 @@
     <Border Grid.Row="1" Classes="cardFlat" Margin="0,14,0,0" Padding="14,10"
             Background="#12100E" IsVisible="{Binding SettingsDirty}">
       <Grid ColumnDefinitions="*,Auto,Auto">
-        <TextBlock Text="You have unsaved changes." FontSize="11.5" VerticalAlignment="Center"
+        <TextBlock Text="You have unsaved changes" FontSize="11.5" VerticalAlignment="Center"
                    Foreground="{StaticResource Text2}" />
         <Button Grid.Column="1" Classes="ghost" Margin="0,0,8,0" Padding="12,7" Click="OnReset">
           <TextBlock Text="Reset" FontSize="11.5" Foreground="{StaticResource Text2}" />

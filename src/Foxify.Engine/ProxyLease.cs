@@ -55,7 +55,7 @@ public sealed class ProxyLease
     private void AcquireLocked(int port)
     {
         if (port is < 1 or > 65535) throw new ArgumentOutOfRangeException(nameof(port));
-        if (File.Exists(_journalPath)) throw new InvalidOperationException("Restore the previous proxy lease before applying another one.");
+        if (File.Exists(_journalPath)) throw new InvalidOperationException("Restore the previous proxy lease before applying another one");
         var entries = new List<Entry>
         {
             new("ProxyEnable", _settings.Read("ProxyEnable"), ProxyValue.Number(1)),
@@ -63,7 +63,7 @@ public sealed class ProxyLease
             new("ProxyOverride", _settings.Read("ProxyOverride"), ProxyValue.Text("localhost;127.*;<local>"))
         };
         foreach (var entry in entries)
-            if (!Supported(entry.Original)) throw new InvalidDataException("Unsupported existing proxy registry value; no changes made.");
+            if (!Supported(entry.Original)) throw new InvalidDataException("Unsupported existing proxy registry value; no changes made");
         WriteJournal(new Journal(1, entries));
         try
         {
@@ -87,14 +87,14 @@ public sealed class ProxyLease
         if (!File.Exists(_journalPath)) return false;
         var journal = JsonSerializer.Deserialize<Journal>(File.ReadAllBytes(_journalPath));
         if (journal is null || journal.Version != 1 || journal.Entries.Count != 3)
-            throw new InvalidDataException("Invalid proxy recovery journal; refusing to alter proxy settings.");
+            throw new InvalidDataException("Invalid proxy recovery journal; refusing to alter proxy settings");
         // Validate allowed names, values and uniqueness before touching system settings.
         var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (var e in journal.Entries)
         {
             if ((e.Name != "ProxyEnable" && e.Name != "ProxyServer" && e.Name != "ProxyOverride") || !names.Add(e.Name))
-                throw new InvalidDataException("Invalid proxy recovery entry.");
-            if (!Supported(e.Original) || !Supported(e.Applied)) throw new InvalidDataException("Invalid proxy value in recovery journal.");
+                throw new InvalidDataException("Invalid proxy recovery entry");
+            if (!Supported(e.Original) || !Supported(e.Applied)) throw new InvalidDataException("Invalid proxy value in recovery journal");
         }
         // Restore server and bypass first, enable flag last.
         foreach (var name in new[] { "ProxyServer", "ProxyOverride", "ProxyEnable" })

@@ -99,7 +99,7 @@ fun ActivityScreen(state: UiState) {
                 Spacer(Modifier.height(6.dp))
                 if (state.usageTotal == 0L) {
                     Text(
-                        "No traffic recorded yet. Connect and the graph fills in.",
+                        "No traffic recorded yet. Connect and the graph fills in",
                         style = FxType.Dim
                     )
                 }
@@ -135,7 +135,7 @@ fun ActivityScreen(state: UiState) {
                     Text("Live throughput", style = FxType.Caps)
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Connect to see what the tunnel is carrying right now.",
+                        "Connect to see what the tunnel is carrying right now",
                         style = FxType.Dim
                     )
                 }

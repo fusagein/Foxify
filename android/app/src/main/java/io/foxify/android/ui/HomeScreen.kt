@@ -18,6 +18,7 @@ package io.foxify.android.ui
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BoxWithConstraints
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,6 +31,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -51,7 +53,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.foxify.android.data.CountryFlags
@@ -73,51 +74,45 @@ fun HomeScreen(
     onSignIn: () -> Unit,
     onRefreshQuota: () -> Unit
 ) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = Fx.Page)
-            .padding(bottom = 20.dp)
-    ) {
-        if (!state.signedIn) SignInPrompt(onSignIn)
-        else Connector(state = state, onToggle = onToggle)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = maxHeight)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Fx.Page)
+                .padding(vertical = 20.dp),
+            verticalArrangement = Arrangement.Center
+        ) {
+            if (!state.signedIn) SignInPrompt(onSignIn)
+            else Connector(state = state, onToggle = onToggle)
 
-        Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(14.dp))
 
-        LocationCard(state = state, onOpen = onOpenLocations)
+            LocationCard(state = state, onOpen = onOpenLocations)
 
-        if (state.error.isNotEmpty()) {
+            if (state.error.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                NoticeCard(
+                    icon = Tabler.AlertTriangle,
+                    text = state.error,
+                    tone = Fx.Err,
+                    title = if (state.phase == CoreController.Phase.NoTraffic) {
+                        "Connected, but nothing is passing"
+                    } else {
+                        "Could not connect"
+                    }
+                )
+            }
+
+            if (state.connected && state.phase == CoreController.Phase.Connected) {
+                Spacer(Modifier.height(12.dp))
+                TrafficCard(state = state)
+            }
+
             Spacer(Modifier.height(12.dp))
-            NoticeCard(
-                icon = Tabler.AlertTriangle,
-                text = state.error,
-                tone = Fx.Err,
-                title = if (state.phase == CoreController.Phase.NoTraffic) {
-                    "Connected, but nothing is passing"
-                } else {
-                    "Could not connect"
-                }
-            )
+            AllowanceCard(state = state, onRefresh = onRefreshQuota)
         }
-
-        if (state.connected && state.phase == CoreController.Phase.Connected) {
-            Spacer(Modifier.height(12.dp))
-            TrafficCard(state = state)
-        }
-
-        Spacer(Modifier.height(12.dp))
-        AllowanceCard(state = state, onRefresh = onRefreshQuota)
-
-        Spacer(Modifier.height(14.dp))
-        Text(
-            if (state.signedIn)
-                "Traffic is tunnelled through Mozilla's edge in ${state.selectedLabel.ifEmpty { "the chosen location" }}. " +
-                    "Local network traffic never leaves your device."
-            else
-                "Connect is available after you sign in with the Firefox Account that holds your VPN plan.",
-            style = FxType.Dim.copy(lineHeight = 17.sp)
-        )
     }
 }
 
@@ -135,12 +130,6 @@ private fun SignInPrompt(onSignIn: () -> Unit) {
         IconTile(Tabler.Lock, Fx.AccentSoft, Fx.AccentTint, size = 38.dp)
         Spacer(Modifier.height(12.dp))
         Text("Connect your Firefox Account", style = FxType.H2, fontSize = 17.sp)
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "Foxify uses your own Mozilla VPN subscription. Nothing starts until you sign in.",
-            style = FxType.Dim.copy(lineHeight = 17.sp),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-        )
         Spacer(Modifier.height(14.dp))
         PrimaryButton("Sign in", onSignIn, Modifier.fillMaxWidth())
     }
@@ -259,18 +248,7 @@ private fun Connector(state: UiState, onToggle: () -> Unit) {
             }
         }
 
-        Spacer(Modifier.height(10.dp))
-
-        // The engine line, always visible: which core build is running and what it can
-        // speak. If a report says "no traffic", this line already narrows it down.
-        Text(
-            "${state.coreVersion} · ${state.coreProtocol}",
-            style = FxType.Dim.copy(fontSize = 10.sp),
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = TextAlign.Center
-        )
-
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(18.dp))
 
         ConnectButton(state = state, onClick = onToggle)
     }
@@ -440,15 +418,6 @@ private fun TrafficCard(state: UiState) {
                     Modifier.weight(1f)
                 )
             }
-            if (state.stats.uplinkTotal + state.stats.downlinkTotal == 0L) {
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    "The core has not reported any bytes yet. Open a page or refresh the " +
-                        "location list; if this stays at zero, the tunnel is not carrying " +
-                        "traffic and Diagnostics says why.",
-                    style = FxType.Dim
-                )
-            }
         }
     }
 }
@@ -495,7 +464,7 @@ private fun AllowanceCard(state: UiState, onRefresh: () -> Unit) {
             }
             Spacer(Modifier.height(10.dp))
             if (!state.signedIn) {
-                Text("Sign in to see the allowance on your account.", style = FxType.Dim)
+                Text("Sign in to see the allowance on your account", style = FxType.Dim)
             } else if (state.quotaUnlimited) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TablerIcon(Tabler.Check, size = 15.dp, tint = Fx.Ok)
@@ -521,7 +490,7 @@ private fun AllowanceCard(state: UiState, onRefresh: () -> Unit) {
                 Bar(fraction)
             } else {
                 Text(
-                    "Mozilla did not report an allowance for this account.",
+                    "Mozilla did not report an allowance for this account",
                     style = FxType.Dim
                 )
             }

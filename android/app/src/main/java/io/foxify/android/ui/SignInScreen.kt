@@ -113,7 +113,7 @@ fun SignInScreen(
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                "Two-step authentication is supported: if it is on, Mozilla asks for a code next.",
+                "Two-step authentication is supported: if it is on, Mozilla asks for a code next",
                 style = FxType.Dim.copy(fontSize = 10.5.sp, lineHeight = 15.sp)
             )
             Spacer(Modifier.height(16.dp))
@@ -126,14 +126,14 @@ fun SignInScreen(
             if (!state.signingIn && (email.isBlank() || password.isEmpty())) {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Enter your email and password to continue.",
+                    "Enter your email and password to continue",
                     style = FxType.Dim.copy(fontSize = 10.5.sp)
                 )
             }
         } else {
             Text(
                 if (state.codeMethod == "totp")
-                    "Open your authenticator and enter the current six-digit code."
+                    "Open your authenticator and enter the current six-digit code"
                 else "Mozilla sent a six-digit code to ${state.account.email.ifEmpty { "your email" }}.",
                 style = FxType.Dim.copy(lineHeight = 17.sp)
             )
@@ -170,7 +170,7 @@ fun SignInScreen(
             TablerIcon(Tabler.Info, size = 14.dp, tint = Fx.Text3)
             Spacer(Modifier.width(8.dp))
             Text(
-                "Foxify talks to Firefox Accounts directly. Your password is never sent anywhere.",
+                "Foxify talks to Firefox Accounts directly. Your password is never sent anywhere",
                 style = FxType.Dim.copy(lineHeight = 15.sp)
             )
         }

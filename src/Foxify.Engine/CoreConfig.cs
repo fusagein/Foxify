@@ -35,9 +35,9 @@ public static class CoreConfig
     public static string Build(Settings s, Candidate cand, string pass, int ctrlPort, bool enableClash = true, string? controllerSecret = null)
     {
         if (ctrlPort <= 0) ctrlPort = 9095;
-        if (cand.Host.Length == 0 || cand.Port is < 1 or > 65535) throw new Exception("Invalid MASQUE edge address.");
-        if (pass.Length == 0) throw new Exception("A proxy pass is required.");
-        if (!SettingsValidation.ValidDoh(s.CustomDoh) || (s.DnsProvider == "custom" && string.IsNullOrWhiteSpace(s.CustomDoh))) throw new Exception("Enter a valid HTTPS DoH URL without query, user info or fragment.");
+        if (cand.Host.Length == 0 || cand.Port is < 1 or > 65535) throw new Exception("Invalid MASQUE edge address");
+        if (pass.Length == 0) throw new Exception("A proxy pass is required");
+        if (!SettingsValidation.ValidDoh(s.CustomDoh) || (s.DnsProvider == "custom" && string.IsNullOrWhiteSpace(s.CustomDoh))) throw new Exception("Enter a valid HTTPS DoH URL without query, user info or fragment");
 
         var root = new Dictionary<string, object?>
         {

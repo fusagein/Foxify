@@ -54,7 +54,7 @@ public sealed class Guardian
             {
                 await ActivateAsync(token).ConfigureAwait(false);
                 try { return await FetchPassAsync(token).ConfigureAwait(false); }
-                catch (TokenRejectedException) { throw new GuardianAuthorizationException("Guardian rejected the refreshed account token."); }
+                catch (TokenRejectedException) { throw new GuardianAuthorizationException("Guardian rejected the refreshed account token"); }
             }
         }
     }
@@ -86,14 +86,14 @@ public sealed class Guardian
             var remaining = HeaderLong(resp, "X-Quota-Remaining", "Quota-Remaining");
             var retry = resp.Headers.RetryAfter?.Delta;
             if (retry is null && resp.Headers.RetryAfter?.Date is DateTimeOffset date) retry = date - DateTimeOffset.UtcNow;
-            throw new GuardianRequestException(remaining == 0 ? "Firefox VPN data allowance may be exhausted or Guardian rate-limited the request." : "Guardian rate-limited the request.", status, retry);
+            throw new GuardianRequestException(remaining == 0 ? "Firefox VPN data allowance may be exhausted or Guardian rate-limited the request" : "Guardian rate-limited the request", status, retry);
         }
         if (status != 200) throw new GuardianRequestException($"Could not obtain a proxy pass (HTTP {status})", status);
 
         using var doc = JsonDocument.Parse(body);
         var root = doc.RootElement;
         var jwt = Str(root, "token");
-        if (string.IsNullOrWhiteSpace(jwt)) throw new Exception("The proxy pass response contained an empty token.");
+        if (string.IsNullOrWhiteSpace(jwt)) throw new Exception("The proxy pass response contained an empty token");
         var expires = Num(root, "expires_at");
         if (expires > 100_000_000_000L) expires /= 1000;
         if (long.TryParse(Crypto.JwtExpiry(jwt), out var jwtExpiry) && jwtExpiry > 0) expires = jwtExpiry;
@@ -104,7 +104,7 @@ public sealed class Guardian
     {
         var (_, status, resp) = await DoAsync("POST", Endpoint + "/api/v1/fpn/activate", token).ConfigureAwait(false);
         using var response = resp;
-        if (status is 401 or 403) throw new GuardianAuthorizationException("Guardian activation was rejected.");
+        if (status is 401 or 403) throw new GuardianAuthorizationException("Guardian activation was rejected");
         if (status != 200) throw new GuardianRequestException($"Activation failed (HTTP {status})", status);
     }
 
@@ -141,8 +141,8 @@ public sealed class Guardian
 
     /// <summary>Separated so the wording is testable without a live account.</summary>
     public static string RegionBlockText(bool upstreamConfigured) => upstreamConfigured
-        ? "Mozilla refuses this region (HTTP 451) and the upstream proxy did not get around it. Check that the proxy is running and reachable."
-        : "Mozilla refuses this region (HTTP 451 unavailable_in_region). The VPN servers are reachable; it is the control plane that is blocked. Set an upstream proxy in Settings and try again.";
+        ? "Mozilla refuses this region (HTTP 451) and the upstream proxy did not get around it. Check that the proxy is running and reachable"
+        : "Mozilla refuses this region (HTTP 451 unavailable_in_region). The VPN servers are reachable; it is the control plane that is blocked. Set an upstream proxy in Settings and try again";
 
     private static long HeaderLong(HttpResponseMessage resp, params string[] names)
     {

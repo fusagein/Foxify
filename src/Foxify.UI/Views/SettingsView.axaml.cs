@@ -71,7 +71,7 @@ public partial class SettingsView : UserControl
         if (!Foxify.Engine.SettingsValidation.ValidUpstreamProxy(vm.SettingsDraft.UpstreamProxy))
         {
             vm.Engine.AddLog("error",
-                "Upstream proxy must look like http://host:port or socks5://host:port. Nothing was saved.");
+                "Upstream proxy must look like http://host:port or socks5://host:port. Nothing was saved");
             vm.LoadSettingsDraft();
             Sync();
             return;

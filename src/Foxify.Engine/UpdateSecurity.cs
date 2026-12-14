@@ -43,27 +43,27 @@ public static class UpdateSecurity
     // never by the update server. Hosts are an exact application-owned allowlist.
     public static VerifiedUpdate VerifyManifest(byte[] payload, byte[] signature, RSA trustedKey, Version current, string[] allowedHosts)
     {
-        if (payload is null || payload.Length == 0 || payload.Length > MaxManifestBytes) throw new InvalidDataException("Invalid manifest size.");
-        if (trustedKey is null || trustedKey.KeySize < 2048) throw new InvalidDataException("A pinned RSA key of at least 2048 bits is required.");
+        if (payload is null || payload.Length == 0 || payload.Length > MaxManifestBytes) throw new InvalidDataException("Invalid manifest size");
+        if (trustedKey is null || trustedKey.KeySize < 2048) throw new InvalidDataException("A pinned RSA key of at least 2048 bits is required");
         if (signature is null || signature.Length != trustedKey.KeySize / 8 || !trustedKey.VerifyData(payload, signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pss))
-            throw new InvalidDataException("Update signature is invalid.");
+            throw new InvalidDataException("Update signature is invalid");
         using var doc = JsonDocument.Parse(payload, new JsonDocumentOptions { MaxDepth = 4 });
-        if (doc.RootElement.ValueKind != JsonValueKind.Object) throw new InvalidDataException("Manifest must be an object.");
+        if (doc.RootElement.ValueKind != JsonValueKind.Object) throw new InvalidDataException("Manifest must be an object");
         var props = doc.RootElement.EnumerateObject().ToArray();
         var names = new[] { "version", "platform", "url", "size", "sha256" };
         if (props.Length != names.Length || props.Select(p => p.Name).Distinct(StringComparer.Ordinal).Count() != names.Length || props.Any(p => !names.Contains(p.Name, StringComparer.Ordinal)))
-            throw new InvalidDataException("Unexpected or duplicate manifest fields.");
+            throw new InvalidDataException("Unexpected or duplicate manifest fields");
         var root = doc.RootElement;
         var versionText = root.GetProperty("version").GetString();
         if (versionText is null || versionText.Length > 32 || !Version.TryParse(versionText, out var version) || version.Build < 0 || version.Revision >= 0 || version <= current)
-            throw new InvalidDataException("Version is invalid or not newer.");
-        if (root.GetProperty("platform").GetString() != "win-x64") throw new InvalidDataException("Incorrect platform.");
+            throw new InvalidDataException("Version is invalid or not newer");
+        if (root.GetProperty("platform").GetString() != "win-x64") throw new InvalidDataException("Incorrect platform");
         var url = root.GetProperty("url").GetString();
         if (url is null || url.Length > 2048 || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps || !uri.IsDefaultPort || uri.UserInfo.Length != 0 || uri.Fragment.Length != 0 || IPAddress.TryParse(uri.Host, out _) || !allowedHosts.Any(h => string.Equals(h, uri.IdnHost, StringComparison.OrdinalIgnoreCase)))
-            throw new InvalidDataException("Untrusted download URL.");
-        if (!root.GetProperty("size").TryGetInt64(out var size) || size < 1 || size > MaxExecutableBytes) throw new InvalidDataException("Invalid update size.");
+            throw new InvalidDataException("Untrusted download URL");
+        if (!root.GetProperty("size").TryGetInt64(out var size) || size < 1 || size > MaxExecutableBytes) throw new InvalidDataException("Invalid update size");
         var hash = root.GetProperty("sha256").GetString();
-        if (hash is null || hash.Length != 64 || !hash.All(Uri.IsHexDigit)) throw new InvalidDataException("Invalid update digest.");
+        if (hash is null || hash.Length != 64 || !hash.All(Uri.IsHexDigit)) throw new InvalidDataException("Invalid update digest");
         return new VerifiedUpdate(version, uri, size, Convert.FromHexString(hash));
     }
 
@@ -71,7 +71,7 @@ public static class UpdateSecurity
     // The transport must enforce HTTPS, allowlisted redirects and bounded timeouts.
     public static async Task<string> StageAsync(Stream source, VerifiedUpdate update, string stagingDirectory, CancellationToken cancellationToken)
     {
-        if (update.Size is < 1 or > MaxExecutableBytes || update.Sha256.Length != 32) throw new InvalidDataException("Invalid update metadata.");
+        if (update.Size is < 1 or > MaxExecutableBytes || update.Sha256.Length != 32) throw new InvalidDataException("Invalid update metadata");
         Directory.CreateDirectory(stagingDirectory);
         var path = Path.Combine(stagingDirectory, "foxify-" + Guid.NewGuid().ToString("N") + ".download");
         try
@@ -84,11 +84,11 @@ public static class UpdateSecurity
                 var count = await source.ReadAsync(buffer.AsMemory(), cancellationToken);
                 if (count == 0) break;
                 total += count;
-                if (total > update.Size) throw new InvalidDataException("Download exceeds declared size.");
+                if (total > update.Size) throw new InvalidDataException("Download exceeds declared size");
                 hash.AppendData(buffer, 0, count);
                 await output.WriteAsync(buffer.AsMemory(0, count), cancellationToken);
             }
-            if (total != update.Size || !CryptographicOperations.FixedTimeEquals(hash.GetHashAndReset(), update.Sha256)) throw new InvalidDataException("Update size or SHA-256 mismatch.");
+            if (total != update.Size || !CryptographicOperations.FixedTimeEquals(hash.GetHashAndReset(), update.Sha256)) throw new InvalidDataException("Update size or SHA-256 mismatch");
             await output.FlushAsync(cancellationToken);
             return path;
         }

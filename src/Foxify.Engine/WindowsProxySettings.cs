@@ -32,7 +32,7 @@ public sealed class WindowsProxySettings : IProxySettings
         {
             RegistryValueKind.DWord when value is int n => ProxyValue.Number(n),
             RegistryValueKind.String when value is string s => ProxyValue.Text(s),
-            _ => throw new InvalidOperationException($"Unsupported existing registry type for {name}; no proxy changes made.")
+            _ => throw new InvalidOperationException($"Unsupported existing registry type for {name}; no proxy changes made")
         };
     }
     public void Write(string name, ProxyValue value)

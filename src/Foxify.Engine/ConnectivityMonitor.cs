@@ -108,12 +108,12 @@ public sealed class ConnectivityMonitor : IDisposable
 
             if (previousUp == true && !up)
             {
-                _log("Network connection lost.");
+                _log("Network connection lost");
                 SafeInvoke(WentOffline);
             }
             else if (previousUp == false && up)
             {
-                _log("Network connection is back.");
+                _log("Network connection is back");
                 _lastSignature = signature;
                 SafeInvoke(CameOnline);
             }

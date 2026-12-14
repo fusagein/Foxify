@@ -83,14 +83,14 @@ class Guardian(private val store: Store, private val accounts: FxAccounts) {
         }
         when (status) {
             200 -> Unit
-            401, 403 -> throw Refused("Mozilla rejected this session. Sign in again.")
-            429 -> throw Refused("Your Firefox VPN allowance may be used up, or Guardian is rate limiting. Try again shortly.")
+            401, 403 -> throw Refused("Mozilla rejected this session. Sign in again")
+            429 -> throw Refused("Your Firefox VPN allowance may be used up, or Guardian is rate limiting. Try again shortly")
             451 -> throw Refused(regionBlockedMessage())
-            else -> throw Refused("Could not obtain a proxy pass (HTTP $status).")
+            else -> throw Refused("Could not obtain a proxy pass (HTTP $status)")
         }
         val root = json.parseToJsonElement(body).jsonObject
         val jwt = root.str("token")
-        if (jwt.isEmpty()) throw Refused("Guardian returned an empty proxy pass.")
+        if (jwt.isEmpty()) throw Refused("Guardian returned an empty proxy pass")
         var expires = root.long("expires_at")
         if (expires > 100_000_000_000L) expires /= 1000
         jwtExpiry(jwt)?.let { expires = it }
@@ -135,10 +135,10 @@ class Guardian(private val store: Store, private val accounts: FxAccounts) {
     private fun regionBlockedMessage(): String =
         if (Http.hasUpstream)
             "Mozilla refuses this region (HTTP 451) and the upstream proxy did not get around it. " +
-                "Check that the proxy is running and reachable."
+                "Check that the proxy is running and reachable"
         else
             "Mozilla refuses this region (HTTP 451 unavailable_in_region). The VPN servers are reachable; " +
-                "it is the control plane that is blocked. Set an upstream proxy in Settings and try again."
+                "it is the control plane that is blocked. Set an upstream proxy in Settings and try again"
 
     private suspend fun post(path: String, token: String): Pair<Int, String> =
         try {

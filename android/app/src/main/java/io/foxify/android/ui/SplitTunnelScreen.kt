@@ -71,7 +71,7 @@ fun SplitTunnelScreen(
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(horizontal = Fx.Page)) {
             Text(
-                "Traffic from the apps you pick here leaves the phone directly, without going through Mozilla's edge.",
+                "Traffic from the apps you pick here leaves the phone directly, without going through Mozilla's edge",
                 style = FxType.Dim.copy(lineHeight = 17.sp)
             )
             Spacer(Modifier.height(12.dp))
@@ -111,8 +111,8 @@ fun SplitTunnelScreen(
             EmptyState(
                 Tabler.Server,
                 if (state.installed.isEmpty()) "Reading installed apps…" else "No app matches",
-                if (state.installed.isEmpty()) "This only takes a moment."
-                else "Try a different name.",
+                if (state.installed.isEmpty()) "This only takes a moment"
+                else "Try a different name",
                 action = {
                     GhostButton("Refresh", onReload)
                 }

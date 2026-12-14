@@ -126,7 +126,7 @@ public static class Diagnostics
         await log("info", $"version {AppInfo.Version}, administrator: {Admin.IsElevated}");
         await log("info", $"TUN {s.TunEnabled}, system proxy {s.SetSystemProxy}, HTTP/2, mixed port {s.MixedPort}");
 
-        if (connected) await log("info", "Local port check skipped while connected.");
+        if (connected) await log("info", "Local port check skipped while connected");
         else
         {
             var listener = new TcpListener(IPAddress.Loopback, s.MixedPort);
@@ -167,7 +167,7 @@ public static class Diagnostics
         }
         else await log("info", "the tunnel is down, so there is nothing to compare it against yet");
 
-        await log("info", "Testing edge reachability directly; DNS may use system resolver.");
+        await log("info", "Testing edge reachability directly; DNS may use system resolver");
 
         var cand = await directory.PickAsync(s.CountryCode, s.CityCode);
         if (cand is null) await log("error", "no candidate edge in the server directory");

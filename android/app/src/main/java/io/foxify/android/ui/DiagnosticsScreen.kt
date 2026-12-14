@@ -145,7 +145,7 @@ fun DiagnosticsScreen(
                 }
                 Spacer(Modifier.height(8.dp))
                 if (state.logs.isEmpty()) {
-                    Text("Nothing logged yet.", style = FxType.Dim)
+                    Text("Nothing logged yet", style = FxType.Dim)
                 } else {
                     Box(
                         Modifier
@@ -175,7 +175,7 @@ fun DiagnosticsScreen(
 
         Spacer(Modifier.height(12.dp))
         Text(
-            "Nothing on this screen leaves the device. Copying the log is the only way it moves.",
+            "Nothing on this screen leaves the device. Copying the log is the only way it moves",
             style = FxType.Dim.copy(fontSize = 10.sp)
         )
     }
@@ -229,7 +229,7 @@ fun AboutScreen(state: UiState, onCopyLogs: () -> Unit) {
                     "Foxify signs in to your Firefox Account, asks Mozilla's Guardian service for a " +
                         "short-lived proxy pass, and runs an HTTP/2 tunnel to the nearest Mozilla edge " +
                         "through sing-box. The pass is refreshed on every connection; nothing is proxied " +
-                        "to us, because there is no us.",
+                        "to us, because there is no us",
                     style = FxType.Dim.copy(lineHeight = 17.sp)
                 )
             }
@@ -251,7 +251,7 @@ fun AboutScreen(state: UiState, onCopyLogs: () -> Unit) {
                         "must carry the same licence and this source. The full licence is shipped " +
                         "with this app (assets/LICENSE.txt) and is at gnu.org/licenses/gpl-3.0. " +
                         "Foxify is an independent client. Firefox, Mozilla VPN and sing-box are " +
-                        "the property of their respective owners.",
+                        "the property of their respective owners",
                     style = FxType.Dim.copy(fontSize = 10.sp, lineHeight = 15.sp)
                 )
             }

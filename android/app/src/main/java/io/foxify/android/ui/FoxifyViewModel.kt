@@ -274,7 +274,7 @@ class FoxifyViewModel(app: Application) : AndroidViewModel(app) {
                 is Tunnel.Outcome.NeedsPermission -> _consent.value = outcome.intent
                 is Tunnel.Outcome.Failed -> _state.update { it.copy(error = outcome.message) }
                 Tunnel.Outcome.NeedsSignIn -> _state.update {
-                    it.copy(error = "Sign in to your Firefox Account first.", notice = "go-account")
+                    it.copy(error = "Sign in to your Firefox Account first", notice = "go-account")
                 }
             }
         }
@@ -285,7 +285,7 @@ class FoxifyViewModel(app: Application) : AndroidViewModel(app) {
         if (granted) {
             tunnel.continueAfterConsent()
         } else {
-            _state.update { it.copy(error = "VPN permission was declined, so the tunnel cannot start.") }
+            _state.update { it.copy(error = "VPN permission was declined, so the tunnel cannot start") }
         }
     }
 
@@ -408,8 +408,8 @@ class FoxifyViewModel(app: Application) : AndroidViewModel(app) {
                         needsCode = true,
                         codeMethod = ex.method,
                         signInError = if (ex.method == "totp")
-                            "Enter the 6-digit code from your authenticator."
-                        else "Mozilla emailed you a code. Enter it below."
+                            "Enter the 6-digit code from your authenticator"
+                        else "Mozilla emailed you a code. Enter it below"
                     )
                 }
             } catch (ex: Exception) {
@@ -507,7 +507,7 @@ class FoxifyViewModel(app: Application) : AndroidViewModel(app) {
     fun formatBytes(value: Long): String = Format.bytes(value)
 
     private fun cleanMessage(ex: Throwable): String {
-        val raw = ex.message ?: return "Sign-in failed."
+        val raw = ex.message ?: return "Sign-in failed"
         return raw.replace(Regex("\\s+"), " ").trim()
     }
 }

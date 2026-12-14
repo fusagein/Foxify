@@ -109,7 +109,7 @@ public partial class ActivityView : UserControl
         }
         if (copied)
         {
-            _vm.Engine.AddLog("info", "Log copied to the clipboard (" + text.Length + " characters).");
+            _vm.Engine.AddLog("info", "Log copied to the clipboard (" + text.Length + " characters)");
             await FlashCopyNoticeAsync("Copied to clipboard");
             return;
         }

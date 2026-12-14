@@ -93,7 +93,7 @@ public sealed class AppBackend : IDisposable
             {
                 long now = DateTime.UtcNow.Ticks, last = Interlocked.Read(ref _lastGatewayHintTicks);
                 if (now - last > TimeSpan.FromMinutes(1).Ticks && Interlocked.CompareExchange(ref _lastGatewayHintTicks, now, last) == last)
-                    AddLog("warn", "Upstream proxy returned 502 for a destination. Try another VPN location and compare another destination; if only one port or domain fails it may be blocked or unavailable upstream. This does not confirm a local authentication or DNS problem.");
+                    AddLog("warn", "Upstream proxy returned 502 for a destination. Try another VPN location and compare another destination; if only one port or domain fails it may be blocked or unavailable upstream. This does not confirm a local authentication or DNS problem");
             }
         };
         Core.Traffic += t => { if (!IsPreview) Usage.Observe(t.TotalUpload, t.TotalDownload); Traffic = t; Changed?.Invoke(); };
@@ -104,18 +104,18 @@ public sealed class AppBackend : IDisposable
         {
             Changed?.Invoke();
             // A different network usually needs a fresh proxy lease; re-dial quietly.
-            if (State == ConnState.Connected && Store.Settings.AutoReconnect) _ = Task.Run(() => ReconnectAsync("The network changed."));
+            if (State == ConnState.Connected && Store.Settings.AutoReconnect) _ = Task.Run(() => ReconnectAsync("The network changed"));
         };
         if (OperatingSystem.IsWindows() && KillSwitch.WasActiveOnLastRun)
         {
             KillSwitch.Restore();
-            AddLog("warn", "Removed kill-switch firewall rules left over from a previous session.");
+            AddLog("warn", "Removed kill-switch firewall rules left over from a previous session");
         }
         Core.Exited += reason =>
         {
             if (Volatile.Read(ref _startingEdges) == Volatile.Read(ref _generation) && Volatile.Read(ref _startingEdges) != 0)
             {
-                AddLog("warn", "Edge stopped during connection; checking remaining candidates.");
+                AddLog("warn", "Edge stopped during connection; checking remaining candidates");
                 return;
             }
             if (State == ConnState.Connected || State == ConnState.Connecting)
@@ -231,7 +231,7 @@ public sealed class AppBackend : IDisposable
         // A failed renewal can leave the old local proxy alive to avoid silently routing around it.
         if (State == ConnState.Error) Disconnect();
         if (Store.Auth.AccessToken.Length == 0 && !IsPreview)
-        { Notice = "Sign in to your Firefox Account to connect."; Changed?.Invoke(); return; }
+        { Notice = "Sign in to your Firefox Account to connect"; Changed?.Invoke(); return; }
         Interlocked.Exchange(ref _userRequested, 1);
         Volatile.Write(ref _autoReconnectAttempts, 0);
         if (!IsPreview) Usage.StartSession();
@@ -252,18 +252,18 @@ public sealed class AppBackend : IDisposable
             }
             else
             {
-                if (SettingsValidation.HasSystemProxyAuthConflict(Store.Settings)) throw new Exception("System proxy cannot be used with local proxy authentication.");
-                if (SettingsValidation.IncompleteProxyAuth(Store.Settings)) throw new Exception("Both local proxy user and password are required.");
+                if (SettingsValidation.HasSystemProxyAuthConflict(Store.Settings)) throw new Exception("System proxy cannot be used with local proxy authentication");
+                if (SettingsValidation.IncompleteProxyAuth(Store.Settings)) throw new Exception("Both local proxy user and password are required");
                 if (OperatingSystem.IsWindows() && Store.Settings.TunEnabled && !new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent()).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator))
-                    throw new Exception("TUN requires administrator rights. Restart Foxify as administrator.");
-                if (Directory.Countries.Count == 0 && !await RefreshServersAsync()) throw new Exception("Unable to load Mozilla server directory.");
+                    throw new Exception("TUN requires administrator rights. Restart Foxify as administrator");
+                if (Directory.Countries.Count == 0 && !await RefreshServersAsync()) throw new Exception("Unable to load Mozilla server directory");
                 CheckCancelled();
                 var candidates = await Directory.PickCandidatesAsync(SelectedCountry, SelectedCity); CheckCancelled();
                 livePass = await Guardian.FetchProxyPassAsync(); CheckCancelled();
                 activeSettings = Store.Settings.Clone();
-                if (activeSettings.BlockQuic443) AddLog("warn", "UDP 443 blocking enabled for troubleshooting; some apps may not work. No direct fallback is added.");
+                if (activeSettings.BlockQuic443) AddLog("warn", "UDP 443 blocking enabled for troubleshooting; some apps may not work. No direct fallback is added");
                 if (activeSettings.TunEnabled && Foxify.Engine.CoreConfig.UsesFallbackDoh(activeSettings))
-                    AddLog("info", "Full tunnel needs a resolvable DoH server; the selected DNS option has none, so Google DoH is used through the tunnel for this session.");
+                    AddLog("info", "Full tunnel needs a resolvable DoH server; the selected DNS option has none, so Google DoH is used through the tunnel for this session");
                 Volatile.Write(ref _startingEdges, generation);
                 try
                 {
@@ -278,11 +278,11 @@ public sealed class AppBackend : IDisposable
                         if (ip != "Check failed" && Core.IsRunning) return ip;
                         Core.Stop();
                         return null;
-                    }, CheckCancelled, (edge, attempt) => AddLog("warn", $"Edge attempt {attempt} did not verify ({edge.CountryCode}); trying the next eligible candidate when available."));
+                    }, CheckCancelled, (edge, attempt) => AddLog("warn", $"Edge attempt {attempt} did not verify ({edge.CountryCode}); trying the next eligible candidate when available"));
                     cand = outcome.Candidate; ExitIp = outcome.Result;
                 }
                 finally { Interlocked.CompareExchange(ref _startingEdges, 0, generation); }
-                if (!Core.IsRunning) throw new Exception("Tunnel engine stopped during verification.");
+                if (!Core.IsRunning) throw new Exception("Tunnel engine stopped during verification");
                 if (activeSettings.SetSystemProxy) _proxyLease!.Acquire(activeSettings.MixedPort);
                 CheckCancelled();
             }
@@ -355,7 +355,7 @@ public sealed class AppBackend : IDisposable
                         async token => {
                             token.ThrowIfCancellationRequested(); AddLog("info", "Renewing the proxy pass…");
                             var next = await Guardian.FetchProxyPassAsync(); token.ThrowIfCancellationRequested();
-                            if (next.ExpiresAt > 0 && next.ExpiresAt <= DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 5) throw new Exception("The renewed pass is already expired.");
+                            if (next.ExpiresAt > 0 && next.ExpiresAt <= DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 5) throw new Exception("The renewed pass is already expired");
                             return next;
                         },
                         async (next, token) => {
@@ -371,23 +371,23 @@ public sealed class AppBackend : IDisposable
                                 {
                                     var ip = await ExitIpService.ProbeAsync(settings.MixedPort, true, settings.LocalProxyUser, settings.LocalProxyPassword);
                                     if (!CurrentGeneration()) throw new OperationCanceledException(token);
-                                    if (ip == "Check failed" || !Core.IsRunning) throw new Exception("Renewed proxy could not be verified.");
+                                    if (ip == "Check failed" || !Core.IsRunning) throw new Exception("Renewed proxy could not be verified");
                                     ExitIp = ip;
                                 }
-                                if (!Core.IsRunning) throw new Exception("Tunnel core stopped during renewal.");
+                                if (!Core.IsRunning) throw new Exception("Tunnel core stopped during renewal");
                                 State = ConnState.Connected; Notice = ""; LastError = "";
-                                AddLog("success", "Proxy pass renewed without restarting the tunnel core."); Changed?.Invoke();
+                                AddLog("success", "Proxy pass renewed without restarting the tunnel core"); Changed?.Invoke();
                             } finally { _connectGate.Release(); }
                         },
                         (error, attempt, delay) => {
                             if (!CurrentGeneration()) return;
                             State = ConnState.Connecting; Notice = "Connection interrupted; retrying proxy renewal"; LastError = "";
-                            AddLog("warn", $"Proxy renewal attempt {attempt} failed: {PassRenewalRecovery.SafeReason(error)} Retrying in {delay.TotalSeconds:0} seconds."); Changed?.Invoke();
+                            AddLog("warn", $"Proxy renewal attempt {attempt} failed: {PassRenewalRecovery.SafeReason(error)} Retrying in {delay.TotalSeconds:0} seconds"); Changed?.Invoke();
                         }, null, ct);
                 }
                 catch (Exception ex) when (PassRenewalRecovery.IsPermanent(ex) && CurrentGeneration())
                 {
-                    Core.Stop(); LastError = PassRenewalRecovery.SafeReason(ex) + " Disconnect to restore the previous system proxy.";
+                    Core.Stop(); LastError = PassRenewalRecovery.SafeReason(ex) + " Disconnect to restore the previous system proxy";
                     Notice = ""; State = ConnState.Error; AddLog("error", LastError); Changed?.Invoke(); return;
                 }
             }
@@ -463,8 +463,8 @@ public sealed class AppBackend : IDisposable
         Changed?.Invoke();
         if (State != ConnState.Connected) return;
         AddLog("warn", Store.Settings.KillSwitch
-            ? "Offline. The kill switch keeps blocking traffic while Foxify waits for the network."
-            : "Offline. The tunnel can no longer reach the edge.");
+            ? "Offline. The kill switch keeps blocking traffic while Foxify waits for the network"
+            : "Offline. The tunnel can no longer reach the edge");
     }
 
     private void OnNetworkBack()
@@ -473,7 +473,7 @@ public sealed class AppBackend : IDisposable
         Changed?.Invoke();
         if (Volatile.Read(ref _userRequested) == 1 && Store.Settings.AutoReconnect
             && State is ConnState.Connected or ConnState.Error)
-            _ = Task.Run(() => ReconnectAsync("The network is back."));
+            _ = Task.Run(() => ReconnectAsync("The network is back"));
     }
 
     /// <summary>Tears the tunnel down and dials again, keeping the kill switch installed meanwhile.</summary>
@@ -526,7 +526,7 @@ public sealed class AppBackend : IDisposable
         if (!OperatingSystem.IsWindows()) return;
         if (!KillSwitch.IsElevated)
         {
-            KillSwitchError = "The kill switch needs administrator rights. Restart Foxify as administrator.";
+            KillSwitchError = "The kill switch needs administrator rights. Restart Foxify as administrator";
             KillSwitchActive = false;
             AddLog("warn", KillSwitchError);
             Changed?.Invoke();
@@ -537,8 +537,8 @@ public sealed class AppBackend : IDisposable
         KillSwitchError = error ?? "";
         if (error is null)
             AddLog("success", settings.TunEnabled
-                ? "Kill switch armed: only the tunnel, the tunnel core, the local proxy and DHCP can leave this device."
-                : "Kill switch armed: only the tunnel core, the local proxy, DHCP and LAN can leave this device.");
+                ? "Kill switch armed: only the tunnel, the tunnel core, the local proxy and DHCP can leave this device"
+                : "Kill switch armed: only the tunnel core, the local proxy, DHCP and LAN can leave this device");
         else
             AddLog("error", "Kill switch could not be armed: " + error);
         Changed?.Invoke();
@@ -576,7 +576,7 @@ public sealed class AppBackend : IDisposable
                 }
                 catch { }
             }
-            AddLog("success", "Network settings are back to the Windows default.");
+            AddLog("success", "Network settings are back to the Windows default");
             Changed?.Invoke();
         }
         finally { Interlocked.Exchange(ref _repairing, 0); }
@@ -591,7 +591,7 @@ public sealed class AppBackend : IDisposable
 
     public async Task<string?> SignInAsync(string email, string password)
     {
-        if (IsPreview) return "Sign-in is disabled in the demo; do not enter real credentials.";
+        if (IsPreview) return "Sign-in is disabled in the demo; do not enter real credentials";
         try
         {
             await Fxa.LoginAsync(email, password);
@@ -609,7 +609,7 @@ public sealed class AppBackend : IDisposable
 
     public async Task<string?> VerifyAsync(string code)
     {
-        if (IsPreview) return "Verification disabled in preview.";
+        if (IsPreview) return "Verification disabled in preview";
         try
         {
             if (VerificationMethod == "totp") await Fxa.VerifyTotpCodeAsync(code);
@@ -658,7 +658,7 @@ public sealed class AppBackend : IDisposable
 
     public async Task CheckExitIpAsync()
     {
-        if (State != ConnState.Connected) { AddLog("warn", "Connect first before checking the exit IP."); return; }
+        if (State != ConnState.Connected) { AddLog("warn", "Connect first before checking the exit IP"); return; }
         var generation = Volatile.Read(ref _generation);
         ExitIp = "Checking…";
         Changed?.Invoke();
@@ -687,14 +687,14 @@ public sealed class AppBackend : IDisposable
     {
         if (!OperatingSystem.IsWindows())
         {
-            AddLog("warn", "Full-tunnel mode is a Windows feature; this build keeps to the local proxy.");
+            AddLog("warn", "Full-tunnel mode is a Windows feature; this build keeps to the local proxy");
             return false;
         }
         if (enabled && !KillSwitch.IsElevated)
         {
             AddLog("error", "Full-tunnel mode needs administrator rights. Close Foxify and start it " +
                 "as administrator (right-click the shortcut, then Run as administrator); the mode " +
-                "will arm itself and every application is routed through the tunnel.");
+                "will arm itself and every application is routed through the tunnel");
             return false;
         }
 
@@ -706,7 +706,7 @@ public sealed class AppBackend : IDisposable
         SaveSettings(settings);
         AddLog("info", enabled
             ? "Full-tunnel mode armed: every application is routed through the adapter. The local " +
-              "proxy stays available on port " + settings.MixedPort + " for split browsing."
+              "proxy stays available on port " + settings.MixedPort + " for split browsing"
             : "Full-tunnel mode off: back to the system proxy on port " + settings.MixedPort + ".");
         return true;
     }
@@ -722,7 +722,7 @@ public sealed class AppBackend : IDisposable
         try
         {
             var path = Environment.ProcessPath;
-            if (string.IsNullOrEmpty(path)) { AddLog("error", "Cannot find this executable to restart it."); return false; }
+            if (string.IsNullOrEmpty(path)) { AddLog("error", "Cannot find this executable to restart it"); return false; }
             var start = new System.Diagnostics.ProcessStartInfo(path)
             {
                 UseShellExecute = true,
@@ -730,7 +730,7 @@ public sealed class AppBackend : IDisposable
                 WorkingDirectory = AppContext.BaseDirectory
             };
             System.Diagnostics.Process.Start(start);
-            AddLog("info", "Restarting with administrator rights; answer Yes to the Windows prompt.");
+            AddLog("info", "Restarting with administrator rights; answer Yes to the Windows prompt");
             return true;
         }
         catch (Exception ex)
@@ -743,7 +743,7 @@ public sealed class AppBackend : IDisposable
 
     public async Task RunDiagnosticsAsync()
     {
-        if (IsPreview) { AddLog("warn", "Diagnostics disabled in demo mode."); return; }
+        if (IsPreview) { AddLog("warn", "Diagnostics disabled in demo mode"); return; }
         await Diagnostics.RunAsync(Store.Settings, Store.Auth.AccessToken.Length > 0, Directory, State == ConnState.Connected,
             (level, message) => { AddLog(level, message); return Task.CompletedTask; });
     }

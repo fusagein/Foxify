@@ -127,8 +127,8 @@ fun LocationsScreen(
                         Tabler.Search,
                         if (state.favouritesOnly) "No favourites yet" else "Nothing matches",
                         if (state.favouritesOnly)
-                            "Star a country to keep it here."
-                        else "Try a different name, or clear the search."
+                            "Star a country to keep it here"
+                        else "Try a different name, or clear the search"
                     )
                 }
             }
@@ -235,11 +235,6 @@ private fun LocationItem(
                     fontWeight = if (row.isCity) FontWeight.Normal else FontWeight.Medium,
                     color = if (selected) Fx.Text else Fx.Text
                 )
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                if (row.isAuto) "Measured every time you connect" else row.subtitle,
-                style = FxType.Dim
             )
         }
         if (!row.isAuto) {

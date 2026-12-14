@@ -174,7 +174,7 @@ class FoxifyVpnService : VpnService() {
             // Android 12+ refuses a foreground service the user cannot see. Say so.
             fail(
                 "Android would not let the tunnel run in the background " +
-                    "(${ex.javaClass.simpleName}). Keep Foxify open and try again."
+                    "(${ex.javaClass.simpleName}). Keep Foxify open and try again"
             )
             return
         }
@@ -193,7 +193,7 @@ class FoxifyVpnService : VpnService() {
             lastConfig = configJson
             created.startOrReloadService(configJson, OverrideOptions())
             created.start()
-            if (descriptor == null) error("The core started without opening the tunnel interface.")
+            if (descriptor == null) error("The core started without opening the tunnel interface")
             isRunning = true
             runCatching { attachCommandChannel() }.onFailure {
                 CoreController.onDebug("status channel setup failed: ${it.message}")
@@ -209,7 +209,7 @@ class FoxifyVpnService : VpnService() {
             // Anything the core throws — including a native LinkageError from the bridge —
             // becomes a message on screen instead of a process death.
             fail(
-                (ex.message ?: "The tunnel core refused the configuration.") +
+                (ex.message ?: "The tunnel core refused the configuration") +
                     " [" + ex.javaClass.simpleName + "]"
             )
         }
@@ -547,7 +547,7 @@ class FoxifyVpnService : VpnService() {
         val manager = getSystemService(NotificationManager::class.java)
         val channel = NotificationChannel(
             CHANNEL_ID, "Tunnel", NotificationManager.IMPORTANCE_LOW
-        ).apply { description = "Shown while the VPN is connected." }
+        ).apply { description = "Shown while the VPN is connected" }
         manager.createNotificationChannel(channel)
     }
 }

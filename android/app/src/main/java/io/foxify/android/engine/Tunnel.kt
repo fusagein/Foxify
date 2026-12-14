@@ -67,7 +67,7 @@ class Tunnel(
         }
         val candidates = directory.candidates(countryCode, cityCode)
             .ifEmpty { if (countryCode != "REC") directory.candidates("REC", "") else emptyList() }
-        if (candidates.isEmpty()) return Result.failure(IllegalStateException("No usable server for that location."))
+        if (candidates.isEmpty()) return Result.failure(IllegalStateException("No usable server for that location"))
         val edge = rank(candidates).first()
         return Result.success(Target(edge, label(edge)))
     }
@@ -107,15 +107,15 @@ class Tunnel(
         if (!store.account.signedIn) return Outcome.NeedsSignIn
 
         val target = resolve(settings.countryCode, settings.cityCode).getOrElse { failure ->
-            return Outcome.Failed(failure.message ?: "No usable server for that location.")
+            return Outcome.Failed(failure.message ?: "No usable server for that location")
         }
 
         val config = try {
             configFor(target)
         } catch (ex: Guardian.Refused) {
-            return Outcome.Failed(ex.message ?: "Mozilla refused the connection.")
+            return Outcome.Failed(ex.message ?: "Mozilla refused the connection")
         } catch (ex: Exception) {
-            return Outcome.Failed(ex.message ?: "Could not reach Mozilla's VPN service.")
+            return Outcome.Failed(ex.message ?: "Could not reach Mozilla's VPN service")
         }
 
         // Validate before asking for VPN permission: a bad document should fail with a

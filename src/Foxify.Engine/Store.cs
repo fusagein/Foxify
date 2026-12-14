@@ -107,7 +107,7 @@ public sealed class Store
     private static T? ReadSecret<T>(string path, byte[] entropy) where T : class
     {
         if (!File.Exists(path)) return null;
-        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Protected secret storage requires Windows.");
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Protected secret storage requires Windows");
         var clear = ProtectedData.Unprotect(File.ReadAllBytes(path), entropy, DataProtectionScope.CurrentUser);
         try { return JsonSerializer.Deserialize<T>(clear, Json); }
         finally { CryptographicOperations.ZeroMemory(clear); }
@@ -115,7 +115,7 @@ public sealed class Store
 
     private static void WriteSecret<T>(string path, T value, byte[] entropy)
     {
-        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Protected secret storage requires Windows.");
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Protected secret storage requires Windows");
         var clear = JsonSerializer.SerializeToUtf8Bytes(value, Json);
         try
         {

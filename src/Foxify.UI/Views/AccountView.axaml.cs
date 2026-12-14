@@ -74,7 +74,7 @@ public partial class AccountView : UserControl
         var password = PasswordBox.Text ?? "";
         if (email.Length == 0 || password.Length == 0)
         {
-            ShowError("Enter both your e-mail address and password.");
+            ShowError("Enter both your e-mail address and password");
             return;
         }
 
@@ -95,8 +95,8 @@ public partial class AccountView : UserControl
             CodePanel.IsVisible = needsCode;
             VerifyButton.IsVisible = needsCode;
             CodeHint.Text = vm.Engine.VerificationMethod == "totp"
-                ? "Enter the 6-digit code from your authenticator app."
-                : "Firefox sent a confirmation code to your e-mail. Enter it here.";
+                ? "Enter the 6-digit code from your authenticator app"
+                : "Firefox sent a confirmation code to your e-mail. Enter it here";
         }
         catch (Exception ex)
         {
@@ -109,7 +109,7 @@ public partial class AccountView : UserControl
     {
         if (Vm is not { } vm) return;
         var code = (CodeBox.Text ?? "").Trim();
-        if (code.Length < 4) { ShowError("Enter the code exactly as Mozilla sent it."); return; }
+        if (code.Length < 4) { ShowError("Enter the code exactly as Mozilla sent it"); return; }
 
         Busy(true, "Verifying…");
         try

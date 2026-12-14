@@ -46,9 +46,9 @@ object CoreConfig {
         mtu: Int = DEFAULT_MTU,
         edgeIp: String? = null
     ): String {
-        require(edge.host.isNotEmpty()) { "Invalid edge address." }
-        require(edge.port in 1..65535) { "Invalid edge port." }
-        require(pass.isNotEmpty()) { "A proxy pass is required." }
+        require(edge.host.isNotEmpty()) { "Invalid edge address" }
+        require(edge.port in 1..65535) { "Invalid edge port" }
+        require(pass.isNotEmpty()) { "A proxy pass is required" }
 
         val config = buildJsonObject {
             put("log", buildJsonObject {
