@@ -50,6 +50,7 @@ jobs:
           files: |
             artifacts/win-x64/Foxify.exe
             artifacts/win-x64/Foxify.exe.sha256
+            LICENSE
           body: |
             Single-file Windows x64 build of Foxify.
 
