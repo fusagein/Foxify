@@ -241,7 +241,7 @@ are set by Mozilla. Your password and sign-in tokens stay on your device.
 
 ## Licence
 
-GPL-3.0-or-later — see [LICENSE](LICENSE). Third-party notices live in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+GPL-3.0-or-later — see [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md). Third-party notices live in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ---
 

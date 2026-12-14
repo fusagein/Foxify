@@ -7,8 +7,9 @@ and the project uses [semantic versioning](https://semver.org/).
 
 ### Licence
 
-- **The project licence is now the GNU General Public License v3.0 (or later).** `LICENSE`
-  carries the GPL-3.0 text after the project copyright notice instead of MIT. Every source
+- **The project licence is now the GNU General Public License v3.0 (or later).** `LICENSE` is
+  the unmodified GPL-3.0 text (so GitHub detects it as GPL-3.0) and `NOTICE.md` carries the
+  copyright and warranty notice. Every source
   file (C# and Kotlin) opens with the standard GPL notice, the licence is shipped inside the
   Windows build (`Assets/LICENSE.txt`, embedded in `Foxify.exe`) and inside every APK
   (`assets/LICENSE.txt`), the Settings footer and the Android About screen say GPL-3.0, and
